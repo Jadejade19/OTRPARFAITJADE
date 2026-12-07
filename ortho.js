@@ -1,0 +1,289 @@
+"use strict";
+// Section « Kiné ortho » (cours de Mme Desmet 2024-25 + thérapie manuelle de M. Papalia) : cours, pathologies, techniques, QCM par zone, questions d'examen, annales, cas, recherche, cours d'origine.
+// Packs complémentaires facultatifs (chargés ici, ignorés s'ils sont absents) : ORTHO_EXTRA ci-dessous. Aucun changement d'app.js nécessaire.
+// Progression propre (ORTP, clé « revanat-ortho-v1 ») ; récompenses communes (goodAnswer / badAnswer / XP).
+(function () {
+  const O = window.ORTHO = window.ORTHO || { zones: [], src: {}, chapitres: [], pathos: [], qcm: [], questions: [], cas: [], remarques: [] };
+  ["zones", "chapitres", "pathos", "qcm", "questions", "cas", "remarques", "techniques", "annales"].forEach(k => { O[k] = O[k] || []; }); O.src = O.src || {};
+  if (!O.zones.length) O.zones.push({ id: "gen", nom: "Généralités", ico: "📘" }, { id: "cerv", nom: "Rachis cervical", ico: "🦒" }, { id: "lomb", nom: "Rachis lombaire", ico: "🧍" });
+  // Zones : recalculées à chaque affichage (les packs complémentaires en ajoutent). prof : « Desmet » par défaut.
+  let ZN = {}, ZONES = [];
+  const PROFS = [["Desmet", "Mme Desmet – rachis"], ["Papalia", "M. Papalia – thérapie manuelle"]];
+  // ---------- Deux cours séparés : Mme Desmet / M. Papalia (choix gardé dans « kineortho-prof-v1 ») ----------
+  const FULL = {}; ["zones", "chapitres", "pathos", "qcm", "questions", "cas", "remarques", "techniques", "annales"].forEach(k => { FULL[k] = O[k]; });
+  let PROF = load("kineortho-prof-v1", "") || "";
+  const zProf = id => ((FULL.zones.find(z => z.id === id) || {}).prof) || "Desmet";
+  const inProf = x => !PROF || zProf(x.zone) === PROF;
+  const PROF_LAB = { Desmet: "Mme Desmet", Papalia: "M. Papalia" };
+  function applyProf() {
+    ["zones", "chapitres", "pathos", "qcm", "questions", "cas", "remarques", "techniques", "annales"].forEach(k => { if (O[k] !== FULL[k] && O[k].length > FULL[k].length) FULL[k] = O[k]; }); // packs ajoutés entre-temps
+    ["chapitres", "pathos", "qcm", "questions", "cas", "techniques", "annales"].forEach(k => { O[k] = PROF ? FULL[k].filter(inProf) : FULL[k]; });
+    O.zones = PROF ? FULL.zones.filter(z => (z.prof || "Desmet") === PROF) : FULL.zones;
+    O.remarques = PROF ? FULL.remarques.filter(r => /^Papalia/.test(r.g || "") === (PROF === "Papalia")) : FULL.remarques;
+  }
+  const profChips = () => `<div class="chips oprof"><span class="small">👩‍🏫 Cours :</span>${[["", "Les deux"], ["Desmet", "Mme Desmet (rachis)"], ["Papalia", "M. Papalia (thérapie manuelle)"]].map(([k, l]) => `<button class="sm ${PROF === k ? "on primary" : ""}" data-act="orProf" data-v="${k}">${l}</button>`).join("")}</div>`;
+  const zsync = () => { FULL.zones.forEach(z => { z.prof = z.prof || "Desmet"; }); ZN = Object.fromEntries(FULL.zones.map(z => [z.id, z])); ZONES = O.zones.slice(); };
+  zsync();
+  const zlab = id => ZN[id] ? ZN[id].ico + " " + esc(ZN[id].nom) : "";
+  const zchips = (base, cur, count) => `<div class="chips"><a class="btn sm ${!cur ? "on" : ""}" href="${base}">Tout${count ? " (" + count("") + ")" : ""}</a>${ZONES.filter(x => !count || count(x.id)).map(x => `<a class="btn sm ${cur === x.id ? "on" : ""}" href="${base}/${x.id}">${x.ico} ${esc(x.nom)}${count ? " (" + count(x.id) + ")" : ""}</a>`).join("")}</div>`;
+  // ---------- Packs complémentaires (thérapie manuelle, annales…) ----------
+  const ORTHO_EXTRA = []; // appli autonome : toutes les données sont déjà dans ortho-data.js
+  let extraReady = false;
+  Promise.all(ORTHO_EXTRA.map(n => loadPack(n).catch(() => null))).then(() => { extraReady = true; zsync(); if (/^#\/ortho/.test(location.hash)) render(); });
+  const PA = id => FULL.pathos.find(p => p.id === id);
+  const back = (h, l) => `<a class="mback" href="${h}">‹ ${esc(l)}</a>`;
+  const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const sv = () => save(K_ORTHO, ORTP);
+  const qst = id => { const r = ORTP["q:" + id]; return !r ? "todo" : r.r ? "ok" : "ko"; };
+  const srcLine = k => { const s = O.src[k]; return s ? `<li>${esc(s.t)}${s.doc ? ` · <a href="#/ortho/doc/${s.doc}${s.p ? "/" + s.p : ""}">voir le cours${s.p ? " p. " + s.p : ""}</a>` : ""}</li>` : ""; };
+  const srcList = ks => { const L = [...new Set([].concat(ks || []))]; return L.length ? `<details class="msrc"><summary>📚 Sources</summary><ul>${L.map(srcLine).join("")}</ul></details>` : ""; };
+  // ---------- Statut d'apprentissage (fiches et chapitres) ----------
+  const ST = [["○", "Non ouverte"], ["👀", "Lue"], ["📗", "Apprise"], ["🏆", "Maîtrisée"]];
+  const stOf = k => ORTP["s:" + k] || 0;
+  const seen = k => { if (!stOf(k)) { ORTP["s:" + k] = 1; sv(); } };
+  const stBadge = k => { const s = stOf(k); return `<span class="mst s${s}" title="${ST[s][1]}">${ST[s][0]} ${ST[s][1]}</span>`; };
+  const stPick = k => `<div class="chips mstp">${ST.map(([i, l], n) => `<button data-act="orSt" data-k="${k}" data-v="${n}" class="${stOf(k) === n ? "on" : ""}">${i} ${l}</button>`).join("")}</div>`;
+  const bar = L => { const s = { ok: 0, ko: 0, todo: 0 }; L.forEach(q => s[qst(q.id)]++); const t = L.length || 1; return `<div class="mbar"><i class="ok" style="width:${s.ok / t * 100}%"></i><i class="ko" style="width:${s.ko / t * 100}%"></i></div><p class="small">${s.ok} réussis · ${s.ko} à revoir · ${s.todo} jamais faits (sur ${L.length})</p>`; };
+
+  // ---------- Un jeu pour la garderie de l'appli d'anat, pour chaque pathologie parfaitement sue (ortho-cadeaux.js) ----------
+  const CAD = Object.fromEntries((window.ORTHO_CADEAUX || []).map(c => [c.id, c]));
+  const cadOk = c => c.q.filter(id => qst(id) === "ok").length, cadDone = c => c.q.length ? cadOk(c) === c.q.length : stOf("p:" + c.id) === 3;
+  const cadBadge = id => { const c = CAD[id]; return c ? `<span class="small" title="${esc(c.n)}">${cadDone(c) ? "🏆" : "🎁"}</span>` : ""; };
+  const cadCard = id => { const c = CAD[id]; if (!c) return ""; const done = cadDone(c); return `<div class="mgift" style="margin:10px 0;padding:10px 12px;border-radius:14px;background:${done ? "#e9f8ee" : "#f6f0ff"}"><span class="small">${done ? `🏆 <b>Pathologie parfaitement sue !</b> Tu as gagné <b>${esc(c.n)}</b> pour ta garderie : il t'attend dans la réserve de <a href="${ANAT_URL}#/garderie">ton appli d'anat</a>.` : `🎁 Réussis toutes ses questions${c.q.length ? ` (${cadOk(c)}/${c.q.length})` : " (ou classe la fiche « maîtrisée »)"} et tu gagnes <b>${esc(c.n)}</b> pour la garderie de <a href="${ANAT_URL}#/garderie">ton appli d'anat</a>.`}</span></div>`; };
+  const cadToast = (id, was) => { const c = CAD[id]; if (c && !was && cadDone(c)) setTimeout(() => toast(`🏆 <b>Pathologie parfaitement sue : ${esc(c.t)} !</b><br>🎁 ${esc(c.n)} t'attend dans ta garderie : ouvre <a href="${ANAT_URL}#/garderie">ton appli d'anat</a>.`, "ok"), 300); };
+  const cadN = () => Object.values(CAD).filter(cadDone).length;
+
+  // ---------- Accueil ----------
+  function home() {
+    const st = n => O.pathos.filter(p => stOf("p:" + p.id) === n).length;
+    return `<section class="card mhero"><h2>🦴 Kiné ortho${PROF ? " · " + PROF_LAB[PROF] : ""}</h2>${profChips()}<p class="small">${PROF === "Papalia" ? "Thérapie manuelle de M. Papalia : bases, hanche, sacro-iliaque (cours, techniques, tests, annales)" : PROF === "Desmet" ? "Cours de Mme Desmet (2024-25) : généralités, cervicalgies, lombalgies, radiculalgies" : "Cours de Mme Desmet (2024-25) : cervicalgies, lombalgies, radiculalgies ; thérapie manuelle de M. Papalia : hanche, sacro-iliaque"}. Tout vient de tes documents ; les incohérences sont dans « Remarques ».${extraReady ? "" : " <i>(chargement des compléments…)</i>"}</p>
+      ${bar(O.qcm)}<p class="small">Fiches : ${ST.map(([i, l], n) => `${i} ${st(n)} ${l.toLowerCase()}`).join(" · ")}</p>${Object.keys(CAD).length ? `<p class="small">🎁 Jeux gagnés pour ta garderie d'anat : <b>${cadN()} / ${Object.keys(CAD).length}</b> (un par pathologie parfaitement sue)</p>` : ""}</section>
+      ${window.SHARED ? SHARED.card() : ""}
+      <div class="mgrid4">
+        <a class="card mtile" href="#/bilan"><span>🩺</span><b>Bilan pas à pas</b><span class="small">Hanche et sacro-iliaque, test par test, avec interprétation du cours</span></a>
+        <a class="card mtile" href="javascript:void 0" data-act="orRev"><span>🔁</span><b>Révision du jour</b><span class="small">Tes erreurs d'abord, puis des questions jamais vues</span></a>
+        <a class="card mtile" href="javascript:void 0" data-act="orExam"><span>⏱️</span><b>Examen blanc</b><span class="small">40 questions de tout le cours, correction à la fin</span></a>
+        <a class="card mtile" href="#/ortho/cours"><span>📖</span><b>Cours</b><span class="small">${O.chapitres.length} chapitres, par zone</span></a>
+        <a class="card mtile" href="#/ortho/pathos"><span>🩻</span><b>Pathologies</b><span class="small">${O.pathos.length} fiches</span></a>
+        ${O.techniques.length ? `<a class="card mtile" href="#/ortho/techniques"><span>🤲</span><b>Techniques et tests</b><span class="small">${O.techniques.length} fiches pratiques</span></a>` : ""}
+        <a class="card mtile" href="#/ortho/qcm"><span>✅</span><b>QCM par zone</b><span class="small">${ZONES.map(z => `${z.ico} ${O.qcm.filter(q => q.zone === z.id).length}`).join(" · ")}</span></a>
+        <a class="card mtile" href="javascript:void 0" data-act="orQ" data-z="" data-pool="all"><span>🎲</span><b>QCM tout le cours</b><span class="small">${O.qcm.length} questions mélangées</span></a>
+        <a class="card mtile" href="#/ortho/questions"><span>🎤</span><b>Questions d'examen</b><span class="small">${O.questions.length} questions de l'oral</span></a>
+        ${O.annales.length ? `<a class="card mtile" href="#/ortho/annales"><span>🗂️</span><b>Annales</b><span class="small">${O.annales.length} questions d'anciens examens</span></a>` : ""}
+        <a class="card mtile" href="#/ortho/cas"><span>🩺</span><b>Cas cliniques</b><span class="small">${O.cas.length} cas</span></a>
+        <a class="card mtile" href="#/ortho/docs"><span>📚</span><b>Cours d'origine</b><span class="small">Diapos et documents, page par page</span></a>
+        <a class="card mtile" href="#/ortho/remarques"><span>⚠️</span><b>Remarques</b><span class="small">${O.remarques.length} incohérences signalées</span></a>
+        <a class="card mtile" href="#/ortho/az"><span>🔤</span><b>De A à Z</b><span class="small">Fiches, techniques et chapitres par ordre alphabétique</span></a>
+        <a class="card mtile" href="#/ortho/cherche"><span>🔎</span><b>Rechercher</b><span class="small">Dans tout le contenu ortho</span></a>
+      </div>`;
+  }
+  // ---------- Cours ----------
+  function cours(z) {
+    const L = O.chapitres.filter(c => !z || c.zone === z);
+    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>📖 Cours${z && ZN[z] ? " : " + esc(ZN[z].nom) : ""}</h2>${zchips("#/ortho/cours", z, k => O.chapitres.filter(c => !k || c.zone === k).length)}</section>
+      ${L.map(c => `<details class="card fold mpro" id="ch-${c.id}" data-seen="c:${c.id}" ${L.length === 1 ? "open" : ""}><summary>${esc(c.titre)} ${stBadge("c:" + c.id)}</summary><div class="mtxt">${c.html}</div>${srcList(c.src)}${stPick("c:" + c.id)}<div class="actions"><button class="sm" data-act="orQ" data-c="${c.id}" data-pool="all">✅ QCM de ce chapitre (${O.qcm.filter(q => q.chap === c.id).length})</button></div></details>`).join("") || `<section class="card"><p>Rien pour le moment.</p></section>`}`;
+  }
+  // ---------- Pathologies ----------
+  function pathos(mode) {
+    const az = mode === "az", head = `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🩻 Pathologies</h2><p class="small">Classe chaque fiche : ○ non ouverte · 👀 lue · 📗 apprise · 🏆 maîtrisée.</p><p class="small">🎁 Chaque pathologie parfaitement sue (toutes ses questions réussies) te fait gagner un jeu pour la garderie de ton appli d'anat.</p><div class="chips"><a class="btn sm ${!az ? "on" : ""}" href="#/ortho/pathos">Par zone</a><a class="btn sm ${az ? "on" : ""}" href="#/ortho/pathos/az">A → Z</a>${ST.map(([i, l], n) => `<a class="btn sm ${mode === "s" + n ? "on" : ""}" href="#/ortho/pathos/s${n}">${i} ${l}</a>`).join("")}</div></section>`;
+    if (az || /^s\d$/.test(mode || "")) { const L = O.pathos.filter(p => az || stOf("p:" + p.id) === +mode.slice(1)).sort((a, b) => a.titre.localeCompare(b.titre, "fr"));
+      return head + `<section class="card">${L.map(p => `<a class="mrow" href="#/ortho/p/${p.id}">${esc(p.titre)} ${cadBadge(p.id)} <span class="small">${zlab(p.zone)}</span> ${stBadge("p:" + p.id)}<span class="go">›</span></a>`).join("") || "<p>Aucune fiche ici.</p>"}</section>`; }
+    return head + `${ZONES.map(z => { const L = O.pathos.filter(p => p.zone === z.id); return L.length ? `<section class="card"><h3>${z.ico} ${esc(z.nom)} <span class="small">· ${esc(z.prof)}</span></h3>${L.map(p => `<a class="mrow" href="#/ortho/p/${p.id}">${esc(p.titre)} ${cadBadge(p.id)} ${stBadge("p:" + p.id)}<span class="go">›</span></a>`).join("")}</section>` : ""; }).join("")}`;
+  }
+  function patho(p) {
+    seen("p:" + p.id); const Q = O.qcm.filter(q => q.patho === p.id);
+    return `${back("#/ortho/pathos", "Pathologies")}<section class="card"><h2>${esc(p.titre)}</h2><p class="small">${ZN[p.zone] ? ZN[p.zone].ico + " " + esc(ZN[p.zone].nom) : ""}</p>${stPick("p:" + p.id)}${cadCard(p.id)}${Q.length ? bar(Q) + `<div class="actions"><button class="primary" data-act="orQ" data-p="${p.id}" data-pool="all">✅ QCM de cette pathologie (${Q.length})</button><button data-act="orQ" data-p="${p.id}" data-pool="ko">Mes échecs</button></div>` : ""}</section>
+      <section class="card"><h3>⚡ L'essentiel</h3><ul class="mres">${p.resume.map(x => `<li>${x}</li>`).join("")}</ul></section>
+      ${p.sections.map(s => `<details class="card fold mpro"><summary>${esc(s.titre)}</summary><div class="mtxt">${s.html}</div></details>`).join("")}
+      ${links(p.id)}<section class="card">${srcList(p.src)}</section>`;
+  }
+  // Liens croisés : techniques, cas, questions et annales qui citent la fiche (champ « pathos » : liste d'id de fiches).
+  function links(pid) {
+    const has = x => [].concat(x.pathos || x.patho || []).includes(pid);
+    const T = O.techniques.filter(has), K = O.cas.filter(has), E = O.questions.filter(has), A = O.annales.filter(has);
+    if (!T.length && !K.length && !E.length && !A.length) return "";
+    return `<section class="card"><h3>🔗 Liés à cette fiche</h3>${T.map(t => `<a class="mrow" href="#/ortho/t/${t.id}">🤲 ${esc(t.titre)}<span class="go">›</span></a>`).join("")}${K.map(c => `<a class="mrow" href="#/ortho/cas/${c.id}">🩺 ${esc(c.titre)}<span class="go">›</span></a>`).join("")}${E.map(q => `<a class="mrow" href="#/ortho/questions/${q.zone}">🎤 ${esc(q.q)}<span class="go">›</span></a>`).join("")}${A.map(q => `<a class="mrow" href="#/ortho/annales/${q.zone}">🗂️ ${esc(q.q)}<span class="go">›</span></a>`).join("")}</section>`;
+  }
+  const pLinks = x => { const L = [].concat(x.pathos || x.patho || []).map(PA).filter(Boolean); return L.length ? `<p class="small">🩻 ${L.map(p => `<a href="#/ortho/p/${p.id}">${esc(p.court && p.court.length < 40 ? p.court : p.titre)}</a>`).join(" · ")}</p>` : ""; };
+  // ---------- Techniques et tests (thérapie manuelle) ----------
+  function techniques(z, cat) {
+    const L0 = O.techniques.filter(t => !z || t.zone === z), cats = [...new Set(L0.map(t => t.cat || "Autres"))], L = L0.filter(t => !cat || (t.cat || "Autres") === cat);
+    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🤲 Techniques et tests</h2><p class="small">Position du patient, du thérapeute, exécution, indications : tel que dans le cours.</p>${zchips("#/ortho/techniques", z, k => O.techniques.filter(t => !k || t.zone === k).length)}
+      ${cats.length > 1 ? `<div class="chips">${cats.map(c => `<a class="btn sm ${cat === c ? "on" : ""}" href="#/ortho/techniques/${z || "-"}/${encodeURIComponent(c)}">${esc(c)} (${L0.filter(t => (t.cat || "Autres") === c).length})</a>`).join("")}</div>` : ""}</section>
+      <section class="card">${L.map(t => `<a class="mrow" href="#/ortho/t/${t.id}">${esc(t.titre)} <span class="small">${esc(t.cat || "")}</span> ${stBadge("t:" + t.id)}<span class="go">›</span></a>`).join("") || "<p>Rien pour le moment.</p>"}</section>`;
+  }
+  function technique(t) {
+    seen("t:" + t.id); const Qs = O.qcm.filter(q => q.tech === t.id);
+    return `${back("#/ortho/techniques/" + t.zone, "Techniques")}<section class="card"><h2>${esc(t.titre)}</h2><p class="small">${zlab(t.zone)}${t.cat ? " · " + esc(t.cat) : ""}</p>${pLinks(t)}${stPick("t:" + t.id)}${Qs.length ? `<div class="actions"><button class="primary" data-act="orQ" data-t="${t.id}" data-pool="all">✅ QCM (${Qs.length})</button></div>` : ""}</section>
+      <section class="card"><div class="mtxt">${t.html}</div></section><section class="card">${srcList(t.src)}</section>`;
+  }
+  // ---------- Chapitre seul (liens depuis la recherche et A → Z) ----------
+  function chapitre(c) {
+    return `${back("#/ortho/cours/" + c.zone, "Cours")}<section class="card"><h2>${esc(c.titre)}</h2><p class="small">${zlab(c.zone)}</p>${stBadge("c:" + c.id)}</section><section class="card"><div class="mtxt">${c.html}</div>${srcList(c.src)}${stPick("c:" + c.id)}<div class="actions"><button class="sm" data-act="orQ" data-c="${c.id}" data-pool="all">✅ QCM de ce chapitre (${O.qcm.filter(q => q.chap === c.id).length})</button></div></section>`;
+  }
+  // ---------- De A à Z ----------
+  function az() {
+    const L = [...O.pathos.map(p => ({ t: p.titre, h: "#/ortho/p/" + p.id, i: "🩻", z: p.zone })), ...O.techniques.map(t => ({ t: t.titre, h: "#/ortho/t/" + t.id, i: "🤲", z: t.zone })), ...O.chapitres.map(c => ({ t: c.titre, h: "#/ortho/ch/" + c.id, i: "📖", z: c.zone }))].sort((a, b) => a.t.localeCompare(b.t, "fr"));
+    const by = {}; L.forEach(x => { const l = x.t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase(); (by[l] ||= []).push(x); });
+    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🔤 De A à Z</h2><p class="small">🩻 fiche pathologie · 🤲 technique ou test · 📖 chapitre de cours</p><div class="chips">${Object.keys(by).map(l => `<a class="btn sm" href="javascript:void 0" data-act="orJump" data-l="${l}">${l}</a>`).join("")}</div></section>
+      ${Object.entries(by).map(([l, X]) => `<section class="card" id="az-${l}"><h3>${l}</h3>${X.map(x => `<a class="mrow" href="${x.h}">${x.i} ${esc(x.t)} <span class="small">${zlab(x.z)}</span><span class="go">›</span></a>`).join("")}</section>`).join("")}`;
+  }
+  // ---------- Recherche plein texte ----------
+  let QS = "";
+  const plain = h => String(h || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+  const fold = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  let IDX = null;
+  const dT = d => ((window.ORTHOCOURS && ORTHOCOURS.docs[d]) || {}).t || "Cours";
+  const idxN = () => [O.chapitres, O.pathos, O.techniques, O.questions, O.annales, O.cas, window.ORTHOSEARCH || []].map(L => L.length).join() + "|" + Object.keys(window.MSPDOCHTML || {}).join();
+  const idx = () => IDX && IDX.n === idxN() ? IDX.L : (IDX = { n: idxN(), L: [
+    ...O.chapitres.map(c => ({ i: "📖", t: c.titre, h: "#/ortho/ch/" + c.id, x: plain(c.html) })),
+    ...O.pathos.map(p => ({ i: "🩻", t: p.titre, h: "#/ortho/p/" + p.id, x: plain([p.court, ...(p.resume || []), ...p.sections.map(s => s.titre + " " + s.html)].join(" ")) })),
+    ...O.techniques.map(t => ({ i: "🤲", t: t.titre, h: "#/ortho/t/" + t.id, x: plain(t.html) })),
+    ...O.questions.map(q => ({ i: "🎤", t: q.q, h: "#/ortho/questions/" + q.zone, x: plain(q.r) })),
+    ...O.annales.map(q => ({ i: "🗂️", t: q.q, h: "#/ortho/annales/" + q.zone, x: plain(q.r) })),
+    ...O.cas.map(c => ({ i: "🩺", t: c.titre, h: "#/ortho/cas/" + c.id, x: plain(c.enonce + " " + c.questions.map(k => k.q + " " + k.r).join(" ")) })),
+    ...(window.ORTHOSEARCH || []).map(([d, p, x]) => ({ i: "📄", t: dT(d) + " – page " + p, h: "#/ortho/doc/" + d + "/" + p, x: String(x) })),
+    ...Object.entries(window.MSPDOCHTML || {}).flatMap(([d, H]) => secs(H).map((s, k) => ({ i: "📝", t: dT(d) + (s.h ? " – " + s.h : ""), h: "#/ortho/doc/" + d + "/s" + k, x: plain(s.html) })))
+  ].map(e => Object.assign(e, { f: fold(e.t + " " + e.x) })) }).L;
+  // Documents Word : découpés en sections (un titre = une section) pour la recherche et les liens directs
+  function secs(H) { const P = String(H).split(/(?=<h[1-4][ >])/); return P.map(html => { const m = html.match(/^<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/); return { h: m ? plain(m[1]).trim().slice(0, 90) : "", html }; }); }
+  const DOCS_HTML = ["0933ee895a", "528d581a5d", "6726f1aeaf", "8721dbf05d"];
+  let docsAll = null;
+  const loadDocs = () => docsAll || (docsAll = Promise.all(DOCS_HTML.map(id => loadPack("oc-" + id + "-doc").catch(() => null))).then(() => { IDX = null; if (/^#\/ortho\/cherche/.test(location.hash)) render(); }));
+  function cherche() {
+    loadDocs();
+    const w = fold(QS.trim()).split(/\s+/).filter(x => x.length > 1);
+    const R = w.length ? idx().filter(e => w.every(x => e.f.includes(x))).slice(0, 80) : [];
+    const snip = e => { const f = fold(e.x), k = f.indexOf(w[0]); if (k < 0) return ""; const a = Math.max(0, k - 60); return "…" + esc(e.x.slice(a, a + 180)) + "…"; };
+    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🔎 Rechercher dans le cours ortho</h2><input id="orQs" type="search" placeholder="ex. Lasègue, FABER, nutation…" value="${esc(QS)}" style="width:100%" autocomplete="off"><p class="small">${w.length ? R.length + (R.length === 80 ? "+ résultats (affine)" : " résultat(s)") : "Tous les mots doivent être présents ; accents ignorés."}</p></section>
+      ${R.length ? `<section class="card">${R.map(e => `<a class="mrow" href="${e.h}"><span>${e.i} <b>${esc(e.t)}</b><br><span class="small">${snip(e)}</span></span><span class="go">›</span></a>`).join("")}</section>` : ""}`;
+  }
+  document.addEventListener("input", e => { if (e.target && e.target.id === "orQs") { QS = e.target.value; clearTimeout(cherche.t); cherche.t = setTimeout(() => { render(); const el = document.getElementById("orQs"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); } });
+  // ---------- QCM ----------
+  let Q = null;
+  function qcmMenu() {
+    const pool = (L, k) => L.filter(q => k === "all" || qst(q.id) === k).length;
+    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>✅ QCM par zone</h2></section>
+      ${[{ id: "", nom: "Tout le cours", ico: "🎲" }, ...ZONES].map(z => { const L = O.qcm.filter(q => !z.id || q.zone === z.id); return `<section class="card"><h3>${z.ico} ${esc(z.nom)}</h3>${bar(L)}<div class="pools">${[["ko", "Échecs"], ["todo", "Jamais faites"], ["ok", "Déjà eu bon"], ["all", "Tout"]].map(([k, l]) => `<button class="pool ${k === "all" ? "todo" : k}" data-act="orQ" data-z="${z.id}" data-pool="${k}" ${pool(L, k) ? "" : "disabled"}><span class="n">${pool(L, k)}</span><span class="t"><b>${l}</b></span><span class="go">›</span></button>`).join("")}</div></section>`; }).join("")}`;
+  }
+  function startQ(f, pool, label) {
+    const L = O.qcm.filter(f).filter(q => pool === "all" || qst(q.id) === pool);
+    if (!L.length) return toast("Aucune question ici pour le moment.");
+    Q = { ids: shuf(L.map(q => q.id)).slice(0, SET.len < 100 ? SET.len : 9999), pos: 0, ok: 0, ko: 0, xp: 0, won: [], label, back: location.hash || "#/ortho" };
+    nextQ(); location.hash = "#/ortho/quiz"; render();
+  }
+  // Révision du jour : d'abord les questions ratées (les plus anciennes), puis des questions jamais faites
+  function startRev() {
+    const ko = O.qcm.filter(q => qst(q.id) === "ko").sort((a, b) => (ORTP["q:" + a.id].t || 0) - (ORTP["q:" + b.id].t || 0)), todo = shuf(O.qcm.filter(q => qst(q.id) === "todo"));
+    const n = SET.len < 100 ? SET.len : 40, L = [...ko.slice(0, Math.ceil(n * .6)), ...todo].slice(0, n);
+    if (L.length < n) L.push(...shuf(O.qcm.filter(q => !L.includes(q))).slice(0, n - L.length));
+    if (!L.length) return toast("Aucune question ici pour le moment.");
+    Q = { ids: shuf(L.map(q => q.id)), pos: 0, ok: 0, ko: 0, xp: 0, won: [], label: "Révision du jour", back: "#/ortho" }; nextQ(); location.hash = "#/ortho/quiz"; render();
+  }
+  function startExam() {
+    Q = { ids: shuf(O.qcm.map(q => q.id)).slice(0, 40), pos: 0, ok: 0, ko: 0, xp: 0, won: [], label: "Examen blanc", back: "#/ortho", exam: true, rep: {} }; nextQ(); location.hash = "#/ortho/quiz"; render();
+  }
+  function examReview() {
+    const L = Q.ids.map(id => [FULL.qcm.find(q => q.id === id), Q.rep[id]]).filter(([q, r]) => q && r && !r.good);
+    return `<p>Note : <b>${Math.round(Q.ok / Math.max(1, Q.ids.length) * 20 * 10) / 10} / 20</b></p>${L.length ? `<h3>Corrections</h3>${L.map(([q, r]) => `<details class="fold sub"><summary>✗ ${esc(q.q)}</summary><p class="small">Ta réponse : ${r.sel.map(esc).join(" ; ") || "—"}</p><p><b>Réponse :</b> ${q.a.map(esc).join(" ; ")}</p>${q.expl ? `<p>${esc(q.expl)}</p>` : ""}${O.src[q.src] ? `<p class="small">📚 ${esc(O.src[q.src].t)}${O.src[q.src].doc ? ` · <a href="#/ortho/doc/${O.src[q.src].doc}${O.src[q.src].p ? "/" + O.src[q.src].p : ""}">voir le cours</a>` : ""}</p>` : ""}</details>`).join("")}` : "<p>Sans faute !</p>"}`;
+  }
+  const curQ = () => FULL.qcm.find(q => q.id === Q.ids[Q.pos]);
+  function nextQ() { const q = curQ(); if (!q) return; Q.opts = shuf([...q.a, ...q.d]); Q.sel = []; Q.done = false; }
+  function quiz() {
+    if (!Q) return `<div class="card">Aucune série en cours. <a href="#/ortho">Retour</a></div>`;
+    if (Q.pos >= Q.ids.length) return `<section class="card bilan"><h2>Série terminée</h2><p class="big">${Q.ok} / ${Q.ok + Q.ko} bonnes réponses</p>${Q.xp ? `<p class="big">✨ +${Q.xp} XP</p><p class="small">XP, croquettes, animaux et enfants t'attendent dans ton appli d'anat : ouvre-la pour les récupérer.</p>` : ""}${Q.exam ? examReview() : ""}${Q.won.length ? `<p>${Q.won.map(esc).join("<br>")}</p>` : ""}<div class="actions"><a class="btn primary" href="${Q.back}">Retour</a></div></section>`;
+    const q = curQ(), multi = q.a.length > 1, s = O.src[q.src];
+    const cls = (o, j) => !Q.done ? (Q.sel.includes(j) ? "sel" : "") : q.a.includes(o) ? "good" : Q.sel.includes(j) ? "bad" : "";
+    return `<section class="card quiz"><div class="qtop"><span class="tag">${zlab(q.zone)}${q.patho && PA(q.patho) ? " · " + esc(PA(q.patho).court || PA(q.patho).titre) : ""}</span><span class="small">${Q.exam ? "⏱️ Examen blanc · " : ""}${Q.pos + 1} / ${Q.ids.length}</span></div>
+      <p class="qtext">${esc(q.q)}</p>${multi ? `<p class="multi-hint">Plusieurs réponses possibles</p>` : ""}
+      <div class="opts">${Q.opts.map((o, j) => `<button class="opt ${multi ? "multi" : ""} ${cls(o, j)}" data-act="orAns" data-j="${j}" ${Q.done ? "disabled" : ""}><span class="k">${String.fromCharCode(65 + j)}</span><span>${esc(o)}</span></button>`).join("")}</div>
+      ${multi && !Q.done ? `<div class="actions sticky"><button class="primary grow" data-act="orValid" ${Q.sel.length ? "" : "disabled"}>Valider (${Q.sel.length})</button></div>` : ""}
+      ${Q.done ? `<div class="mfb ${Q.good ? "ok" : "ko"}"><b>${Q.good ? "Bonne réponse !" : "Pas tout à fait."}</b> Réponse : ${q.a.map(esc).join(" ; ")}${q.expl ? `<p>${esc(q.expl)}</p>` : ""}${s ? `<p class="small">📚 ${esc(s.t)}${s.doc ? ` · <a href="#/ortho/doc/${s.doc}${s.p ? "/" + s.p : ""}">voir le cours${s.p ? " p. " + s.p : ""}</a>` : ""}</p>` : ""}</div>
+        <div class="actions sticky"><button class="primary grow" data-act="orNext">${Q.pos + 1 < Q.ids.length ? "Suivante" : "Terminer"}</button></div>` : ""}</section>`;
+  }
+  function answer() {
+    const q = curQ(), sel = Q.sel.map(j => Q.opts[j]), good = Q.good = q.a.length === sel.length && q.a.every(x => sel.includes(x)); Q.done = true; if (Q.exam) Q.rep[q.id] = { good, sel };
+    const was = q.patho && CAD[q.patho] ? cadDone(CAD[q.patho]) : true, k = "q:" + q.id, r = ORTP[k] || { n: 0, ok: 0 }; r.n++; r.ok += good ? 1 : 0; r.r = good ? 1 : 0; r.t = Date.now(); ORTP[k] = r; sv();
+    if (good) { Q.ok++; Q.xp += 10; } else Q.ko++;
+    if (window.SHARED) SHARED.record("ortho", good); if (q.patho) cadToast(q.patho, was);
+    if (Q.exam) { Q.pos++; if (Q.pos < Q.ids.length) nextQ(); render(); window.scrollTo(0, 0); return; }
+    render();
+  }
+  // ---------- Questions d'examen ----------
+  function questions(z, an) {
+    const A = an ? O.annales : O.questions, base = an ? "#/ortho/annales" : "#/ortho/questions";
+    const L = A.filter(q => !z || q.zone === z), st = id => ORTP["e:" + id];
+    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>${an ? "🗂️ Annales" : "🎤 Questions d'examen"}</h2><p class="small">${an ? "Questions d'anciens examens (document « Annales de kiné ortho »). Les réponses viennent du cours ; ce que le document ne précise pas est signalé." : "Réponds à voix haute, puis ouvre la réponse modèle et note-toi."}</p>${zchips(base, z, k => A.filter(q => !k || q.zone === k).length)}
+      <p class="small">✔ ${L.filter(q => st(q.id) === 2).length} sues · ✗ ${L.filter(q => st(q.id) === 1).length} à revoir · ${L.filter(q => !st(q.id)).length} jamais faites</p></section>
+      ${L.map(q => `<details class="card fold"><summary>${st(q.id) === 2 ? "✔" : st(q.id) === 1 ? "✗" : "○"} ${esc(q.q)}${q.annee ? ` <span class="small">(${esc(q.annee)})</span>` : ""}</summary><div class="mtxt">${q.r}</div>${pLinks(q)}${srcList(q.src)}<div class="actions"><button class="sm" data-act="orE" data-id="${q.id}" data-v="2">✔ Je savais</button><button class="sm" data-act="orE" data-id="${q.id}" data-v="1">✗ À revoir</button></div></details>`).join("")}`;
+  }
+  // ---------- Cas cliniques ----------
+  function casList() { return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🩺 Cas cliniques</h2></section>${ZONES.map(z => { const L = O.cas.filter(c => c.zone === z.id); return L.length ? `<section class="card"><h3>${z.ico} ${esc(z.nom)}</h3>${L.map(c => `<a class="mrow" href="#/ortho/cas/${c.id}">${esc(c.titre)} ${stBadge("k:" + c.id)}<span class="go">›</span></a>`).join("")}</section>` : ""; }).join("") || `<section class="card"><p>Aucun cas pour le moment.</p></section>`}`; }
+  function casView(c) {
+    seen("k:" + c.id);
+    return `${back("#/ortho/cas", "Cas cliniques")}<section class="card"><h2>${esc(c.titre)}</h2><div class="mtxt">${c.enonce}</div>${pLinks(c)}${stPick("k:" + c.id)}</section>
+      ${c.questions.map((x, i) => `<details class="card fold"><summary>${i + 1}. ${esc(x.q)}</summary><div class="mtxt">${x.r}</div></details>`).join("")}<section class="card">${srcList(c.src)}</section>`;
+  }
+  // ---------- Cours d'origine (ortho/cours) ----------
+  const need = () => { if (window.ORTHOCOURS) return false; loadPack("ortho-cours-index").then(render).catch(() => { window.ORTHOCOURS = { docs: {} }; render(); }); return true; };
+  function docs() {
+    if (need()) return `<section class="card">⏳ Chargement…</section>`;
+    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>📚 Cours d'origine</h2></section>${profChips()}</section><section class="card" style="display:none"></section>${[...new Set(Object.values(ORTHOCOURS.docs).map(d => d.g || "Kiné ortho Desmet"))].filter(g => !PROF || g.includes(PROF)).map(g => `<section class="card"><h3>${esc(g)}</h3>${Object.entries(ORTHOCOURS.docs).filter(([, d]) => (d.g || "Kiné ortho Desmet") === g).map(([id, d]) => `<a class="mrow" href="#/ortho/doc/${id}">${d.type === "pdf" ? "📄" : d.type === "photos" ? "🖼️" : "📝"} ${esc(d.t)} <span class="small">${d.type === "pdf" ? d.n + " p." : d.type === "photos" ? d.files.length + " photos" : ""}</span><span class="go">›</span></a>`).join("")}</section>`).join("")}`;
+  }
+  function doc(id, page) {
+    if (need()) return `<section class="card">⏳ Chargement…</section>`;
+    const d = ORTHOCOURS.docs[id]; if (!d) return `<div class="card">Document introuvable.</div>`;
+    const head = `<a class="mback" href="javascript:history.back()">‹ Retour</a><section class="card"><h2>${esc(d.t)}</h2></section>`;
+    if (d.type === "pdf") { if (page) setTimeout(() => { const el = document.getElementById("pg" + page); if (el) el.scrollIntoView(); }, 80);
+      return head + `<section class="card mdoc">${Array.from({ length: d.n }, (_, i) => `<figure class="mfig" id="pg${i + 1}"><img loading="lazy" src="oc-${id}-p${String(i + 1).padStart(3, "0")}.webp" alt="Page ${i + 1}"><figcaption>Page ${i + 1} / ${d.n}</figcaption></figure>`).join("")}</section>`; }
+    if (d.type === "photos") return head + `<section class="card mdoc">${d.files.map((f, i) => `<figure class="mfig"><img loading="lazy" src="${esc(f)}" alt="Photo ${i + 1}"><figcaption>${esc(d.cap && d.cap[i] || "Photo " + (i + 1))}</figcaption></figure>`).join("")}</section>`;
+    const H = (window.MSPDOCHTML || {})[id];
+    if (H === undefined) { loadPack(`oc-${id}-doc`).then(render).catch(() => { (window.MSPDOCHTML ||= {})[id] = "<p>Document introuvable.</p>"; render(); }); return head + `<section class="card">⏳ Chargement…</section>`; }
+    if (/^s\d+$/.test(String(page))) setTimeout(() => { const el = document.getElementById("sec" + String(page).slice(1)); if (el) el.scrollIntoView(); }, 80);
+    return head + `<section class="card mdoc mtxt">${secs(H).map((s, k) => `<div id="sec${k}">${s.html}</div>`).join("")}</section>`;
+  }
+  const remarques = () => { const by = {}; O.remarques.forEach(r => (by[r.g] ||= []).push(r));
+    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>⚠️ Remarques</h2><p class="small">Incohérences entre les diapos, la synthèse et les réponses d'étudiants. En cas de doute : les diapos de Mme Desmet font foi, et vérifie avec elle.</p></section>${Object.entries(by).map(([g, L]) => `<section class="card"><h3>${esc(g)}</h3>${L.map(r => `<details class="fold sub"><summary>${esc(r.t)}</summary><p>${esc(r.txt)}</p>${r.s ? `<ul class="small">${srcLine(r.s)}</ul>` : ""}</details>`).join("")}</section>`).join("")}`; };
+
+  // ---------- Routeur ----------
+  function view(r) { const res = view0(r);
+    if (["cours", "pathos", "techniques", "qcm", "questions", "annales", "cas", "remarques", "az", "cherche"].includes(r[0]) && !(r[0] === "cas" && r[1])) res.html = res.html.replace(/(<a class="mback"[^>]*>[^<]*<\/a>)/, `$1<section class="card oprofbar">${profChips()}</section>`);
+    return res; }
+  function view0(r) {
+    applyProf(); zsync(); const [a, b, c] = r;
+    if (!a) return { title: "Kiné ortho", html: home() };
+    if (a === "cours") return { title: "Cours", html: cours(b || "") };
+    if (a === "pathos") return { title: "Pathologies", html: pathos(b || "") };
+    if (a === "techniques") return { title: "Techniques", html: techniques(b && b !== "-" ? b : "", c ? decodeURIComponent(c) : "") };
+    if (a === "t") { const t = FULL.techniques.find(x => x.id === b); if (t) return { title: "Technique", html: technique(t) }; }
+    if (a === "ch") { const x = FULL.chapitres.find(k => k.id === b); if (x) return { title: "Cours", html: chapitre(x) }; }
+    if (a === "annales") return { title: "Annales", html: questions(b || "", true) };
+    if (a === "az") return { title: "De A à Z", html: az() };
+    if (a === "cherche") return { title: "Rechercher", html: cherche() };
+    if (a === "p" && PA(b)) return { title: PA(b).court || "Pathologie", html: patho(PA(b)) };
+    if (a === "qcm") return { title: "QCM", html: qcmMenu() };
+    if (a === "quiz") return { title: "QCM ortho", html: quiz() };
+    if (a === "questions") return { title: "Questions d'examen", html: questions(b || "") };
+    if (a === "cas" && b) { const x = FULL.cas.find(k => k.id === b); if (x) return { title: "Cas", html: casView(x) }; }
+    if (a === "cas") return { title: "Cas cliniques", html: casList() };
+    if (a === "docs") return { title: "Cours d'origine", html: docs() };
+    if (a === "doc") return { title: "Cours", html: doc(b, /^s\d+$/.test(c || "") ? c : +c || 0) };
+    if (a === "remarques") return { title: "Remarques", html: remarques() };
+    return { title: "Kiné ortho", html: home() };
+  }
+  Object.assign(ACT, {
+    orQ: el => { const d = el.dataset; if (d.t) return startQ(q => q.tech === d.t, d.pool, "Technique"); if (d.p) return startQ(q => q.patho === d.p, d.pool, "Pathologie"); if (d.c) return startQ(q => q.chap === d.c, d.pool, "Chapitre"); startQ(q => !d.z || q.zone === d.z, d.pool || "all", d.z && ZN[d.z] ? ZN[d.z].nom : "Tout le cours"); },
+    orProf: el => { PROF = el.dataset.v || ""; save("kineortho-prof-v1", PROF); applyProf(); zsync(); render(); },
+    orRev: () => startRev(),
+    orExam: () => startExam(),
+    orJump: el => { const x = document.getElementById("az-" + el.dataset.l); if (x) x.scrollIntoView(); },
+    orAns: el => { if (!Q || Q.done) return; const j = +el.dataset.j, q = curQ(); if (q.a.length > 1) { Q.sel = Q.sel.includes(j) ? Q.sel.filter(x => x !== j) : [...Q.sel, j]; render(); } else { Q.sel = [j]; answer(); } },
+    orValid: () => { if (Q && !Q.done && Q.sel.length) answer(); },
+    orNext: () => { if (!Q) return; Q.pos++; if (Q.pos < Q.ids.length) nextQ(); render(); window.scrollTo(0, 0); },
+    orSt: el => { ORTP["s:" + el.dataset.k] = +el.dataset.v; sv(); render(); },
+    orE: el => { ORTP["e:" + el.dataset.id] = +el.dataset.v; sv(); render(); }
+  });
+  // un chapitre déplié = « lu »
+  document.addEventListener("toggle", e => { const d = e.target; if (d.open && d.dataset && d.dataset.seen && stOf(d.dataset.seen) === 0) { ORTP["s:" + d.dataset.seen] = 1; sv(); } }, true);
+  window.ORTHOV = { view };
+})();

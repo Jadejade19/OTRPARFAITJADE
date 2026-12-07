@@ -1,0 +1,13 @@
+/* Ajouts propres à l'appli Kiné ortho */
+img.ocwait{min-height:160px;background:var(--line);border-radius:8px}
+.mdoc img,.mtxt img{max-width:100%;height:auto;cursor:zoom-in}
+.linkcard .lrow{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;font-size:.95rem}
+.bitem{border-top:1px solid var(--line);padding:10px 0}.bitem:first-child{border-top:0}
+.bitem.done .bq b::after{content:" ✔";color:var(--accent)}
+.bq{margin:0 0 6px}.bopts button{font-size:.85rem}
+.bsyn{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.bsyn:first-of-type{border-top:0}
+.bico{font-size:1.3rem;line-height:1.2}.blinks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.dia{white-space:nowrap}
+textarea{font:inherit;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--card);color:var(--ink)}
+@media print{header,.bottom-nav,.actions,.mback,.chips{display:none!important}body{padding:0}.card{box-shadow:none;border:1px solid #ccc}}
+img[data-oc]:not([src]){display:inline-block;min-width:60px;min-height:60px;background:var(--line);border-radius:6px}
