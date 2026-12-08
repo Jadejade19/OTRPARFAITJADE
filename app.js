@@ -70,7 +70,7 @@ const SHARED = window.SHARED = {
       <p class="small">${p ? `🎁 <b>${plural(p, "bonne réponse")}</b> à transformer en XP, croquettes, animaux et enfants : <a href="${ANAT_URL}">ouvre ton appli d'anat</a>.` : `Chaque bonne réponse ici te fait gagner XP, croquettes, animaux et enfants dans <a href="${ANAT_URL}">ton appli d'anat</a>.`}</p></section>`;
   }
 };
-const ANAT_URL = "../dernierjade/";
+const ANAT_URL = "../ANATPARFAITJADE/";
 
 // ======================== Routeur ========================
 function route() { return (location.hash || "#/ortho").replace(/^#\/?/, "").split("/").map(x => { try { return decodeURIComponent(x); } catch { return x; } }); }

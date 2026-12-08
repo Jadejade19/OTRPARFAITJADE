@@ -65,6 +65,7 @@
         <a class="card mtile" href="javascript:void 0" data-act="orExam"><span>⏱️</span><b>Examen blanc</b><span class="small">40 questions de tout le cours, correction à la fin</span></a>
         <a class="card mtile" href="#/ortho/cours"><span>📖</span><b>Cours</b><span class="small">${O.chapitres.length} chapitres, par zone</span></a>
         <a class="card mtile" href="#/ortho/pathos"><span>🩻</span><b>Pathologies</b><span class="small">${O.pathos.length} fiches</span></a>
+        ${window.KINE_SCHEMAS ? `<a class="card mtile" href="#/ortho/cabinet"><span>🎨</span><b>Cabinet du kiné</b><span class="small">${O.techniques.filter(t => KS(t.id)).length} tests dessinés, à interpréter</span></a>` : ""}
         ${O.techniques.length ? `<a class="card mtile" href="#/ortho/techniques"><span>🤲</span><b>Techniques et tests</b><span class="small">${O.techniques.length} fiches pratiques</span></a>` : ""}
         <a class="card mtile" href="#/ortho/qcm"><span>✅</span><b>QCM par zone</b><span class="small">${ZONES.map(z => `${z.ico} ${O.qcm.filter(q => q.zone === z.id).length}`).join(" · ")}</span></a>
         <a class="card mtile" href="javascript:void 0" data-act="orQ" data-z="" data-pool="all"><span>🎲</span><b>QCM tout le cours</b><span class="small">${O.qcm.length} questions mélangées</span></a>
@@ -110,12 +111,40 @@
     const L0 = O.techniques.filter(t => !z || t.zone === z), cats = [...new Set(L0.map(t => t.cat || "Autres"))], L = L0.filter(t => !cat || (t.cat || "Autres") === cat);
     return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🤲 Techniques et tests</h2><p class="small">Position du patient, du thérapeute, exécution, indications : tel que dans le cours.</p>${zchips("#/ortho/techniques", z, k => O.techniques.filter(t => !k || t.zone === k).length)}
       ${cats.length > 1 ? `<div class="chips">${cats.map(c => `<a class="btn sm ${cat === c ? "on" : ""}" href="#/ortho/techniques/${z || "-"}/${encodeURIComponent(c)}">${esc(c)} (${L0.filter(t => (t.cat || "Autres") === c).length})</a>`).join("")}</div>` : ""}</section>
-      <section class="card">${L.map(t => `<a class="mrow" href="#/ortho/t/${t.id}">${esc(t.titre)} <span class="small">${esc(t.cat || "")}</span> ${stBadge("t:" + t.id)}<span class="go">›</span></a>`).join("") || "<p>Rien pour le moment.</p>"}</section>`;
+      <section class="card">${L.map(t => `<a class="mrow" href="#/ortho/t/${t.id}">${KS(t.id) ? "🎨 " : ""}${esc(t.titre)} <span class="small">${esc(t.cat || "")}</span> ${stBadge("t:" + t.id)}<span class="go">›</span></a>`).join("") || "<p>Rien pour le moment.</p>"}</section>`;
   }
   function technique(t) {
     seen("t:" + t.id); const Qs = O.qcm.filter(q => q.tech === t.id);
     return `${back("#/ortho/techniques/" + t.zone, "Techniques")}<section class="card"><h2>${esc(t.titre)}</h2><p class="small">${zlab(t.zone)}${t.cat ? " · " + esc(t.cat) : ""}</p>${pLinks(t)}${stPick("t:" + t.id)}${Qs.length ? `<div class="actions"><button class="primary" data-act="orQ" data-t="${t.id}" data-pool="all">✅ QCM (${Qs.length})</button></div>` : ""}</section>
-      <section class="card"><div class="mtxt">${t.html}</div></section><section class="card">${srcList(t.src)}</section>`;
+      ${cabinet(t)}<section class="card"><div class="mtxt">${t.html}</div></section>${pagesCours(t)}<section class="card">${srcList(t.src)}</section>`;
+  }
+  // ---------- Cabinet du kiné : schémas (plusieurs vues), résultats possibles, interprétation ----------
+  const KS = id => (window.KINE_SCHEMAS || {})[id];
+  let KQ = {};
+  function cabinet(t) {
+    const S = KS(t.id); if (!S) return "";
+    const st = KQ[t.id] || { sel: [], done: false };
+    const fig = ([svg, cap]) => `<figure class="kfig">${svg}<figcaption>${esc(cap)}</figcaption></figure>`;
+    return `<section class="card kcab"><h3>🎨 Au cabinet : comment on le fait</h3><div class="kgrid">${S.views.map(fig).join("")}</div>
+      ${S.res && S.res.length ? `<h3>🔍 Ce que tu peux observer</h3><div class="kgrid">${S.res.map(([l, svg]) => fig([svg, "Résultat " + l])).join("")}</div>` : ""}
+      ${S.q ? `<h3>🤔 ${esc(S.q.t)}</h3><p class="small">Plusieurs réponses possibles : coche, puis vérifie.</p><div class="kq">${S.q.o.map((o, j) => { const on = st.sel.includes(j), ok = S.q.ok.includes(j); return `<button class="kopt ${on ? "on" : ""} ${st.done ? (ok ? "good" : on ? "bad" : "") : ""}" data-act="kSel" data-t="${t.id}" data-j="${j}">${st.done ? (ok ? "✅ " : on ? "❌ " : "") : on ? "☑️ " : "⬜ "}${esc(o)}</button>`; }).join("")}</div>
+        <div class="actions">${st.done ? `<button class="sm" data-act="kReset" data-t="${t.id}">Recommencer</button>` : `<button class="primary" data-act="kOk" data-t="${t.id}" ${st.sel.length ? "" : "disabled"}>Vérifier</button>`}</div>` : ""}
+      ${S.tip ? `<p class="ktip">💡 ${esc(S.tip)}</p>` : ""}${(() => { const dv = window.KINE_VIDEO && KINE_VIDEO(t.id); return dv ? `<p><a href="${dv}" target="_blank" rel="noopener">▶ Voir la vidéo du test (Physiotutors, en anglais)</a></p>` : ""; })()}<p class="small">Dessins faits d'après les photos des diapos ; textes repris de la fiche et des diapos citées.</p></section>`;
+  }
+  // ---------- Pages du cours qui parlent de ce test (images des diapos) ----------
+  const PG = (d, p) => `oc-${d}-p${String(p).padStart(3, "0")}.webp`;
+  function pagesCours(t) {
+    const S = KS(t.id), seenP = new Set(), L = [];
+    const add = (d, p) => { const k = d + ":" + p; if (d && p && !seenP.has(k) && (window.OIMG || {})[PG(d, p)]) { seenP.add(k); L.push([d, p]); } };
+    (S && S.pages || []).forEach(([d, p]) => add(d, p));
+    [].concat(t.src || []).forEach(k => { const s = O.src[k]; if (s) add(s.doc, s.p); });
+    if (!L.length) return "";
+    return `<section class="card"><h3>📑 Les pages du cours sur ce test (${L.length})</h3><p class="small">Touche une page pour l'ouvrir dans le cours complet.</p><div class="kpages">${L.map(([d, p]) => `<a href="#/ortho/doc/${d}/${p}" class="kpg"><img loading="lazy" src="${PG(d, p)}" alt="Page ${p}"><span>${esc(dT(d))} · p. ${p}</span></a>`).join("")}</div></section>`;
+  }
+  function cabinetListe() {
+    const L = O.techniques.filter(t => KS(t.id));
+    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🎨 Le cabinet du kiné</h2><p class="small">Les tests dessinés sous plusieurs angles, avec les repères de palpation, les résultats possibles et « Que conclus-tu ? ». Les autres tests arrivent au fur et à mesure.</p></section>
+      <section class="card">${L.map(t => `<a class="mrow" href="#/ortho/t/${t.id}">🎨 ${esc(t.titre)} <span class="small">${zlab(t.zone)}</span><span class="go">›</span></a>`).join("") || "<p>Rien pour le moment.</p>"}</section>`;
   }
   // ---------- Chapitre seul (liens depuis la recherche et A → Z) ----------
   function chapitre(c) {
@@ -255,6 +284,7 @@
     if (a === "cours") return { title: "Cours", html: cours(b || "") };
     if (a === "pathos") return { title: "Pathologies", html: pathos(b || "") };
     if (a === "techniques") return { title: "Techniques", html: techniques(b && b !== "-" ? b : "", c ? decodeURIComponent(c) : "") };
+    if (a === "cabinet") return { title: "Cabinet du kiné", html: cabinetListe() };
     if (a === "t") { const t = FULL.techniques.find(x => x.id === b); if (t) return { title: "Technique", html: technique(t) }; }
     if (a === "ch") { const x = FULL.chapitres.find(k => k.id === b); if (x) return { title: "Cours", html: chapitre(x) }; }
     if (a === "annales") return { title: "Annales", html: questions(b || "", true) };
@@ -281,6 +311,9 @@
     orValid: () => { if (Q && !Q.done && Q.sel.length) answer(); },
     orNext: () => { if (!Q) return; Q.pos++; if (Q.pos < Q.ids.length) nextQ(); render(); window.scrollTo(0, 0); },
     orSt: el => { ORTP["s:" + el.dataset.k] = +el.dataset.v; sv(); render(); },
+    kSel: el => { const id = el.dataset.t, st = KQ[id] ||= { sel: [], done: false }; if (st.done) return; const j = +el.dataset.j; st.sel = st.sel.includes(j) ? st.sel.filter(x => x !== j) : [...st.sel, j]; render(); },
+    kOk: el => { const st = KQ[el.dataset.t]; if (st && st.sel.length) { st.done = true; render(); } },
+    kReset: el => { KQ[el.dataset.t] = { sel: [], done: false }; render(); },
     orE: el => { ORTP["e:" + el.dataset.id] = +el.dataset.v; sv(); render(); }
   });
   // un chapitre déplié = « lu »

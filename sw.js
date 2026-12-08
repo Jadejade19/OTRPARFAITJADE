@@ -1,5 +1,5 @@
-const CACHE = "kineortho-v5";
-const CORE = ["./", "./index.html", "./style.css", "./ortho.css", "./app.js", "./ortho.js", "./bilan.js", "./ortho-data.js", "./ortho-cadeaux.js", "./img-index.js", "./manifest.json", "./nunito.woff2", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const CACHE = "kineortho-v9";
+const CORE = ["./", "./index.html", "./style.css", "./ortho.css", "./app.js", "./ortho.js", "./cabinet-kine.js", "./bilan.js", "./ortho-data.js", "./ortho-cadeaux.js", "./img-index.js", "./manifest.json", "./nunito.woff2", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(CORE.map(f => c.add(new Request(f, { cache: "reload" })))))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith("kineortho-") && k !== CACHE).map(async k => {

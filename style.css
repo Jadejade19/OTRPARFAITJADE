@@ -149,3 +149,22 @@ button,a,summary{touch-action:manipulation}.park canvas{-webkit-user-select:none
 
 /* Statuts d'apprentissage et bébés MSP */
 .mst{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--line);color:#5b5368;vertical-align:middle;white-space:nowrap}.mst.s1{background:#e3ecff;color:#2c4c9a}.mst.s2{background:#e2f5e6;color:#21703a}.mst.s3{background:#fff1c9;color:#8a5a00}.mstbox{margin-top:8px}.mstp button{font-size:.8rem}.mbb{display:flex;gap:12px;align-items:center;margin:8px 0}.mbb .pet-svg{width:84px;height:auto;flex:none}
+
+/* ouverte dans l'appli d'anat : seulement la fiche */
+.embed header,.embed .bottom-nav{display:none!important}.embed body{padding-top:0!important;padding-bottom:12px!important;background:transparent}.embed main{padding-top:6px!important}
+/* Cabinet du kiné */
+.kcab h3{margin:14px 0 8px}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.kfig{margin:0;background:#fbfaf7;border:1px solid #e7e2d8;border-radius:14px;padding:6px;overflow:hidden}
+.kfig svg{display:block;width:100%;height:auto}
+.kfig figcaption{font-size:.88rem;line-height:1.35;padding:6px 6px 4px;color:#3b3650}
+.kq{display:flex;flex-direction:column;gap:8px}
+.kopt{text-align:left;white-space:normal;border-radius:12px;padding:10px 12px;font-weight:700;background:#fff;border:2px solid #ddd6f3;color:#3b3650}
+.kopt.on{border-color:#7c5ce6;background:#f3efff}
+.kopt.good{border-color:#2fbf71;background:#e9f9f0}
+.kopt.bad{border-color:#e5485a;background:#fdecee}
+.ktip{background:#fff7e0;border-radius:12px;padding:10px 12px;margin-top:12px}
+.kpages{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.kpg{display:block;border:1px solid #e7e2d8;border-radius:12px;overflow:hidden;background:#fff;text-decoration:none;color:#3b3650}
+.kpg img{display:block;width:100%;aspect-ratio:900/640;object-fit:contain;background:#f4f2ee}
+.kpg span{display:block;font-size:.82rem;padding:6px 8px;font-weight:700}
