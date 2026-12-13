@@ -68,6 +68,7 @@
         ${window.KINE_SCHEMAS ? `<a class="card mtile" href="#/ortho/cabinet"><span>🎨</span><b>Cabinet du kiné</b><span class="small">${O.techniques.filter(t => KS(t.id)).length} tests dessinés, à interpréter</span></a>` : ""}
         ${O.techniques.length ? `<a class="card mtile" href="#/ortho/techniques"><span>🤲</span><b>Techniques et tests</b><span class="small">${O.techniques.length} fiches pratiques</span></a>` : ""}
         <a class="card mtile" href="#/ortho/qcm"><span>✅</span><b>QCM par zone</b><span class="small">${ZONES.map(z => `${z.ico} ${O.qcm.filter(q => q.zone === z.id).length}`).join(" · ")}</span></a>
+        <a class="card mtile" href="#/ortho/garderie"><span>🧸</span><b>Garderie ortho</b><span class="small">Un enfant par pathologie, qui grandit avec toi</span></a>
         <a class="card mtile" href="#/ortho/final"><span>📚</span><b>Cours final Desmet</b><span class="small">2026-27 + 2024-25 + synthèse, à la suite</span></a>
         <a class="card mtile" href="javascript:void 0" data-act="orQ" data-z="" data-pool="all"><span>🎲</span><b>QCM tout le cours</b><span class="small">${O.qcm.length} questions mélangées</span></a>
         <a class="card mtile" href="#/ortho/questions"><span>🎤</span><b>Questions d'examen</b><span class="small">${O.questions.length} questions de l'oral</span></a>
@@ -94,7 +95,7 @@
   }
   function patho(p) {
     seen("p:" + p.id); const Q = O.qcm.filter(q => q.patho === p.id);
-    return `${back("#/ortho/pathos", "Pathologies")}<section class="card"><h2>${esc(p.titre)}</h2><p class="small">${ZN[p.zone] ? ZN[p.zone].ico + " " + esc(ZN[p.zone].nom) : ""}</p>${stPick("p:" + p.id)}${cadCard(p.id)}${Q.length ? bar(Q) + `<div class="actions"><button class="primary" data-act="orQ" data-p="${p.id}" data-pool="all">✅ QCM de cette pathologie (${Q.length})</button><button data-act="orQ" data-p="${p.id}" data-pool="ko">Mes échecs</button></div>` : ""}</section>
+    return `${back("#/ortho/pathos", "Pathologies")}<section class="card"><h2>${esc(p.titre)}</h2><p class="small">${ZN[p.zone] ? ZN[p.zone].ico + " " + esc(ZN[p.zone].nom) : ""}</p>${stPick("p:" + p.id)}${kidLine(p)}${cadCard(p.id)}${Q.length ? bar(Q) + `<div class="actions"><button class="primary" data-act="orQ" data-p="${p.id}" data-pool="all">✅ QCM de cette pathologie (${Q.length})</button><button data-act="orQ" data-p="${p.id}" data-pool="ko">Mes échecs</button></div>` : ""}</section>
       <section class="card"><h3>⚡ L'essentiel</h3><ul class="mres">${p.resume.map(x => `<li>${x}</li>`).join("")}</ul></section>
       ${p.sections.map(s => `<details class="card fold mpro"><summary>${esc(s.titre)}</summary><div class="mtxt">${s.html}</div></details>`).join("")}
       ${links(p.id)}<section class="card">${srcList(p.src)}</section>`;
@@ -230,6 +231,33 @@
     }
     return h;
   }
+
+  // ---------- Garderie de l'appli ortho : un enfant par pathologie de l'appli, qui grandit avec ta maîtrise ----------
+  const KN = ["Léa","Hugo","Inès","Noé","Jade","Malo","Zoé","Éli","Lina","Sacha","Rose","Timéo","Alba","Nino","Iris","Gabin","Mia","Liam","Nina","Tom","Elsa","Raphaël","Lou","Adam","Romy","Jules","Ava","Léon","Chloé","Marius","Anna","Paul","Margaux","Côme","Lisa","Basile","Emma","Oscar","Clara","Victor","Louise","Arthur","Alice","Hector","Camille","Sasha","Maé","Robin"];
+  const hsh = t => { let h = 7; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+  const KLAB = ["6 mois", "9 mois", "2 ans", "4 ans", "6 ans", "9 ans", "Diplômé·e"], KTO = ["", "🏻", "🏼", "🏽", "🏾", "🏿"];
+  const KEM = g => ["👶", "👶", "🧒", "🧒", ["👧", "👦", "🧒"][g], ["👧", "👦", "🧒"][g], ["👩‍🎓", "👨‍🎓", "🧑‍🎓"][g]];
+  // Étapes : 6 mois (fiche ouverte ou 1 bonne réponse) · 9 mois (25 % de ses QCM réussis) · 2 ans (50 %) · 4 ans (100 % réussis au moins 1 fois)
+  // · 6 ans (100 % réussis 2 fois) · 9 ans (100 % réussis 3 fois) · diplômé (100 % réussis 4 fois, et juste la dernière fois)
+  function kidOfP(p) {
+    const h = hsh(p.id), Q = FULL.qcm.filter(q => q.patho === p.id), st = stOf("p:" + p.id), R = Q.map(q => ORTP["q:" + q.id] || { ok: 0, r: 0 }), n = Q.length || 1;
+    const fr = k => R.filter(r => (r.ok || 0) >= k).length / n, ok = R.filter(r => r.ok).length;
+    let stage = -1;
+    if (st >= 1 || ok) stage = 0;
+    if (Q.length) { if (fr(1) >= .25) stage = 1; if (fr(1) >= .5) stage = 2; if (fr(1) === 1) stage = 3; if (fr(2) === 1) stage = 4; if (fr(3) === 1) stage = 5; if (fr(4) === 1 && R.every(r => r.r)) stage = 6; }
+    const g = h % 3, e = stage < 0 ? "🥚" : KEM(g)[stage].replace(/^(\p{Extended_Pictographic})/u, "$1" + KTO[(h >>> 3) % 6]);
+    const nxt = stage < 0 ? "ouvre sa fiche ou réussis une de ses questions" : stage === 0 ? `réussis ${Math.ceil(.25 * n)} de ses ${n} questions` : stage === 1 ? `réussis la moitié de ses ${n} questions` : stage === 2 ? `réussis toutes ses ${n} questions au moins une fois` : stage < 6 ? `réussis chacune de ses ${n} questions ${stage - 1} fois` : "";
+    return { name: KN[h % KN.length], e, stage, ok, nq: Q.length, st, pct: fr(1) + fr(2) + fr(3) + fr(4), nxt };
+  }
+  function garderie(z) {
+    const P = FULL.pathos.filter(p => !z || p.zone === z).map(p => [p, kidOfP(p)]).sort((a, b) => b[1].stage - a[1].stage || b[1].pct - a[1].pct || a[0].titre.localeCompare(b[0].titre, "fr"));
+    const n = s => P.filter(([, k]) => k.stage === s).length, won = P.filter(([, k]) => k.stage >= 0).length;
+    const how = "Chaque pathologie de l'appli a son enfant. Il éclot dès que tu ouvres sa fiche ou que tu réussis une de ses questions (6 mois), puis il grandit : 9 mois (25 % de ses QCM réussis), 2 ans (50 %), 4 ans (toutes ses questions réussies au moins une fois), 6 ans (chacune réussie 2 fois), 9 ans (3 fois), diplômé·e (chacune réussie 4 fois, et juste la dernière fois). Les révisions espacées (révision du jour) le font grandir.";
+    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🧸 Garderie ortho</h2><p class="big">${won} / ${P.length} enfants</p><p class="small">${[6, 5, 4, 3, 2, 1, 0].map(i => `${KLAB[i]} : <b>${n(i)}</b>`).join(" · ")} · œufs : <b>${n(-1)}</b></p><p class="small">${how}</p>
+      <div class="chips"><a class="chip ${!z ? "on primary" : ""}" href="#/ortho/garderie">Toutes</a>${FULL.zones.map(x => `<a class="chip ${z === x.id ? "on primary" : ""}" href="#/ortho/garderie/${x.id}">${x.ico} ${esc(x.nom)}</a>`).join("")}</div></section>
+      <section class="card"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px">${P.map(([p, k]) => `<a href="#/ortho/p/${p.id}" style="display:block;text-align:center;padding:8px 4px;border-radius:14px;text-decoration:none;color:inherit;background:rgba(127,127,127,.08);${k.stage < 0 ? "opacity:.55" : ""}"><div style="font-size:${k.stage < 0 ? 28 : 24 + k.stage * 4}px;line-height:1.2">${k.e}</div><b class="small">${k.stage < 0 ? "?" : esc(k.name)}</b><div class="small" style="font-size:11px;line-height:1.2">${esc(p.court && p.court.length < 40 ? p.court : p.titre.replace(/\s*\(.*$/, ""))}</div><div class="small" style="font-size:10px">${k.stage < 0 ? "œuf" : KLAB[k.stage]}${k.nq ? ` · ${k.ok}/${k.nq}` : ""}</div></a>`).join("")}</div></section>`;
+  }
+  const kidLine = p => { const k = kidOfP(p); return `<p class="small" style="margin:8px 0">${k.e} ${k.stage < 0 ? "Un œuf t'attend dans ta <a href=\"#/ortho/garderie\">garderie ortho</a> : " + k.nxt + " pour le faire éclore." : `<b>${esc(k.name)}</b> (${KLAB[k.stage]}) est l'enfant de cette pathologie dans ta <a href="#/ortho/garderie">garderie ortho</a>.${k.nxt ? ` Pour qu'il grandisse : ${k.nxt}.` : " 🎉"}`}</p>`; };
   // ---------- QCM ----------
   let Q = null;
   function qcmMenu() {
@@ -341,6 +369,7 @@
     if (a === "az") return { title: "De A à Z", html: az() };
     if (a === "cherche") return { title: "Rechercher", html: cherche() };
     if (a === "p" && PA(b)) return { title: PA(b).court || "Pathologie", html: patho(PA(b)) };
+    if (a === "garderie") return { title: "Garderie ortho", html: garderie(b || "") };
     if (a === "final") return { title: "Cours final Desmet", html: finalView(b) };
     if (a === "signal") return { title: "QCM signalés", html: sigView() };
     if (a === "qcm") return { title: "QCM", html: qcmMenu() };

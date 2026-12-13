@@ -1,4 +1,4 @@
-const CACHE = "kineortho-v13";
+const CACHE = "kineortho-v15";
 const CORE = ["./", "./index.html", "./style.css", "./ortho.css", "./app.js", "./ortho.js", "./cabinet-kine.js", "./bilan.js", "./ortho-data.js", "./ortho-qcm-plus.js", "./ortho-qcm-desmet.js", "./ortho-pathos-plus.js", "./ortho-cadeaux.js", "./img-index.js", "./manifest.json", "./nunito.woff2", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(CORE.map(f => c.add(new Request(f, { cache: "reload" })))))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
