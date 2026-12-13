@@ -68,6 +68,7 @@
         ${window.KINE_SCHEMAS ? `<a class="card mtile" href="#/ortho/cabinet"><span>🎨</span><b>Cabinet du kiné</b><span class="small">${O.techniques.filter(t => KS(t.id)).length} tests dessinés, à interpréter</span></a>` : ""}
         ${O.techniques.length ? `<a class="card mtile" href="#/ortho/techniques"><span>🤲</span><b>Techniques et tests</b><span class="small">${O.techniques.length} fiches pratiques</span></a>` : ""}
         <a class="card mtile" href="#/ortho/qcm"><span>✅</span><b>QCM par zone</b><span class="small">${ZONES.map(z => `${z.ico} ${O.qcm.filter(q => q.zone === z.id).length}`).join(" · ")}</span></a>
+        <a class="card mtile" href="#/ortho/final"><span>📚</span><b>Cours final Desmet</b><span class="small">2026-27 + 2024-25 + synthèse, à la suite</span></a>
         <a class="card mtile" href="javascript:void 0" data-act="orQ" data-z="" data-pool="all"><span>🎲</span><b>QCM tout le cours</b><span class="small">${O.qcm.length} questions mélangées</span></a>
         <a class="card mtile" href="#/ortho/questions"><span>🎤</span><b>Questions d'examen</b><span class="small">${O.questions.length} questions de l'oral</span></a>
         ${O.annales.length ? `<a class="card mtile" href="#/ortho/annales"><span>🗂️</span><b>Annales</b><span class="small">${O.annales.length} questions d'anciens examens</span></a>` : ""}
@@ -188,15 +189,56 @@
       ${R.length ? `<section class="card">${R.map(e => `<a class="mrow" href="${e.h}"><span>${e.i} <b>${esc(e.t)}</b><br><span class="small">${snip(e)}</span></span><span class="go">›</span></a>`).join("")}</section>` : ""}`;
   }
   document.addEventListener("input", e => { if (e.target && e.target.id === "orQs") { QS = e.target.value; clearTimeout(cherche.t); cherche.t = setTimeout(() => { render(); const el = document.getElementById("orQs"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); } });
+  // ---------- Filtre « un seul cours » pour les QCM ----------
+  let COURS = load("kineortho-cours-v1", "") || "";
+  const qDoc = q => { const s = O.src[q.src] || {}; return s.d26 ? "d26-" + s.d26 : s.doc || (String(q.id).startsWith("plus-") ? "atlas" : "autre"); };
+  const docLab = d => d.startsWith("d26-") ? "Desmet 26-27 (nouveaux QCM) : " + ((Object.values(O.src).find(s => s.d26 === d.slice(4)) || {}).lab || d) : d === "atlas" ? "Atlas des pathologies (tous tes cours)" : d === "autre" ? "Autres sources" : ((Object.values(O.src).find(s => s.doc === d) || {}).t || d).replace(/\s+–\s+(p\.\s*\d+|Avant-propos.*)$/, "");
+  const coursChips = () => { const C = {}; FULL.qcm.forEach(q => { const d = qDoc(q); C[d] = (C[d] || 0) + 1; });
+    return `<p class="small"><b>Ne m'interroger que sur un cours :</b></p><div class="chips">${[["", "Tous les cours", FULL.qcm.length], ...Object.entries(C).sort((a, b) => docLab(a[0]).localeCompare(docLab(b[0]), "fr")).map(([d, n]) => [d, docLab(d), n])].map(([d, l, n]) => `<button class="chip ${COURS === d ? "on primary" : ""}" data-act="orCours" data-v="${esc(d)}">${esc(l)} (${n})</button>`).join(" ")}</div>`; };
+  // ---------- QCM signalés (erreurs possibles) ----------
+  const SIGO = load("kineortho-signal-v1", {}) || {};
+  function sigView() {
+    const L = Object.entries(SIGO).sort((a, b) => b[1].t - a[1].t);
+    const out = L.map(([id, x]) => `QCM ${id}\nQuestion : ${x.q}\nRéponse donnée comme juste : ${x.a.join(" / ")}\nAutres choix : ${x.d.join(" / ")}${x.src ? "\nSource : " + x.src : ""}${x.note ? "\nMa remarque : " + x.note : ""}`).join("\n\n");
+    return `${back("#/ortho/qcm", "QCM")}<section class="card"><h2>🚩 QCM signalés (${L.length})</h2><p class="small">Ils ne te sont plus proposés tant qu'ils sont signalés. Copie la liste et envoie-la pour qu'ils soient corrigés.</p><div class="actions"><button data-act="orSigCopy">📋 Copier la liste</button></div><textarea id="sigtxt" readonly style="width:100%;min-height:160px">${esc(out)}</textarea></section>
+      ${L.map(([id, x]) => `<section class="card"><p><b>${esc(x.q)}</b></p><p class="small">✔ ${esc(x.a.join(" / "))}${x.note ? "<br>📝 " + esc(x.note) : ""}</p><div class="actions"><button class="sm" data-act="orSigDel" data-id="${esc(id)}">Retirer le signalement</button></div></section>`).join("")}`;
+  }
+  // ---------- Cours final de Mme Desmet : 2026-27 + 2024-25 + synthèse, à la suite, avec la provenance ----------
+  const DSL = {};
+  const dsLoad = f => DSL[f] || (DSL[f] = new Promise((ok, ko) => { const s = document.createElement("script"); s.src = f; s.onload = ok; s.onerror = () => { delete DSL[f]; ko(); }; document.head.appendChild(s); }));
+  function finalView(id) {
+    if (!window.DSMF) { dsLoad("desmet-final.js").then(render, () => {}); return `<section class="card">⏳ Chargement…</section>`; }
+    if (!id) return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>📚 Cours final de Mme Desmet</h2><p class="small">Pour chaque cours : les diapos 2026-27 (les plus récentes), avec, sous chaque groupe de diapos, la page de la synthèse qui en parle, puis les diapos de 2024-25. Chaque page indique sa provenance. En lombalgie, chaque diapo 2026-27 est suivie de la diapo 2024-25 qui lui correspond, pour comparer d'un coup d'œil.</p></section>${DSMF.map(c => `<a class="card mtile" href="#/ortho/final/${c.id}"><span>📚</span><b>${esc(c.titre)}</b><span class="small">${c.blocs.map(b => esc(b.lab.split(" · ")[0])).filter((x, i, L) => L.indexOf(x) === i).join(" + ")}</span></a>`).join("")}`;
+    const c = DSMF.find(x => x.id === id); if (!c) return `<div class="card">Cours introuvable.</div>`;
+    if (need()) return `<section class="card">⏳ Chargement…</section>`;
+    const packs = [...c.blocs.flatMap(b => [b.pack, b.twin]).filter(Boolean), "syn1", "syn2"].map(k => `desmet-img-${k}.js`);
+    if (packs.some(f => !DSL[f] || !DSL[f].done)) { Promise.all(packs.map(f => dsLoad(f).then(() => { DSL[f].done = 1; }))).then(render, () => { DSL.err = 1; render(); }); if (!DSL.err) return `<section class="card">⏳ Chargement des diapos…</section>`; }
+    const I = window.DSMI || {}, oc = (d, p) => `oc-${d}-p${String(p).padStart(3, "0")}.webp`;
+    const fig = (src, cap, cls) => `<figure class="mfig ${cls || ""}"><img loading="lazy" src="${src}" alt="${esc(cap)}"><figcaption>${cap}</figcaption></figure>`;
+    const used = new Set(); let h = `${back("#/ortho/final", "Cours final")}<section class="card"><h2>📚 ${esc(c.titre)}</h2><p class="small">🟣 = 2026-27 · 🟠 = 2024-25 · 📝 = synthèse. Touche une diapo 2024-25 pour l'ouvrir dans son cours.</p></section>`;
+    for (const b of c.blocs) {
+      if (b.k === "n") { h += `<details class="card fold" open><summary>🟣 ${esc(b.lab)} (${b.n} diapos)</summary>`;
+        for (let i = 1; i <= b.n; i++) { const k = `${b.pack}-p${String(i).padStart(3, "0")}`; h += fig(I[k] || "", `🟣 ${esc(b.lab)} · diapo ${i}`);
+          if (b.twin && I[`${b.twin}-p${String(i).padStart(3, "0")}`]) h += `<details class="sub"><summary>✏️ ${esc(b.twinLab)} · diapo ${i}</summary>${fig(I[`${b.twin}-p${String(i).padStart(3, "0")}`], esc(b.twinLab) + " · diapo " + i)}</details>`;
+          const sp = b.syn && b.syn[i - 1]; if (sp && (i === b.n || b.syn[i] !== sp)) { let a0 = i; while (a0 > 1 && b.syn[a0 - 2] === sp) a0--; h += fig(I[`syn-p${String(sp).padStart(3, "0")}`] || "", `📝 Synthèse de kiné orthopédique Desmet · page ${sp} · correspond ${a0 === i ? "à la diapo " + i : `aux diapos ${a0} à ${i}`}`, "syn"); }
+          const j = b.align && b.align[i - 1]; if (j) { used.add(b.alignDoc + ":" + j); h += `<a href="#/ortho/doc/${b.alignDoc}/${j}">${fig(oc(b.alignDoc, j), `🟠 même diapo en 2024-25 · page ${j}`, "old")}</a>`; } }
+        h += `</details>`; }
+      else if (b.k === "o") { const D = (window.ORTHOCOURS && ORTHOCOURS.docs || {})[b.doc] || {}, n = D.n || 0, rest = Array.from({ length: n }, (_, i) => i + 1).filter(p => !used.has(b.doc + ":" + p));
+        h += `<details class="card fold" ${used.size ? "" : "open"}><summary>🟠 ${esc(b.lab)} (${used.size ? `${rest.length} diapos sans équivalent 2026-27` : n + " diapos"})</summary>${used.size ? `<p class="small">Les autres diapos 2024-25 sont déjà affichées sous leur équivalent 2026-27.</p>` : ""}${rest.map(p => `<a href="#/ortho/doc/${b.doc}/${p}">${fig(oc(b.doc, p), `🟠 ${esc(b.lab)} · page ${p}`, "old")}</a>`).join("")}</details>`; }
+      else if (b.k === "si" && b.rest.length) h += `<details class="card fold"><summary>📝 ${esc(b.lab)} : ${b.rest.length} autres pages sur ce cours</summary><p class="small">Pages de la synthèse qui parlent de ce cours sans correspondre à une diapo précise (${b.used} autres pages sont déjà placées sous leurs diapos).</p>${b.rest.map(p => fig(I[`syn-p${String(p).padStart(3, "0")}`] || "", `📝 Synthèse · page ${p}`, "syn")).join("")}</details>`;
+      else if (b.k === "s" && b.pages.length) h += `<details class="card fold"><summary>📝 ${esc(b.lab)} : ${b.pages.length} pages qui en parlent</summary>${b.pages.map(([p, t]) => `<div class="mtxt"><p class="small"><b>📝 Synthèse · page ${p}</b></p><p>${esc(t)}</p></div>`).join("")}</details>`;
+    }
+    return h;
+  }
   // ---------- QCM ----------
   let Q = null;
   function qcmMenu() {
     const pool = (L, k) => L.filter(q => k === "all" || qst(q.id) === k).length;
-    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>✅ QCM par zone</h2></section>
+    return `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>✅ QCM par zone</h2>${coursChips()}<p class="small"><a href="#/ortho/signal">🚩 QCM signalés (${Object.keys(SIGO).length})</a></p></section>
       ${[{ id: "", nom: "Tout le cours", ico: "🎲" }, ...ZONES].map(z => { const L = O.qcm.filter(q => !z.id || q.zone === z.id); return `<section class="card"><h3>${z.ico} ${esc(z.nom)}</h3>${bar(L)}<div class="pools">${[["ko", "Échecs"], ["todo", "Jamais faites"], ["ok", "Déjà eu bon"], ["all", "Tout"]].map(([k, l]) => `<button class="pool ${k === "all" ? "todo" : k}" data-act="orQ" data-z="${z.id}" data-pool="${k}" ${pool(L, k) ? "" : "disabled"}><span class="n">${pool(L, k)}</span><span class="t"><b>${l}</b></span><span class="go">›</span></button>`).join("")}</div></section>`; }).join("")}`;
   }
   function startQ(f, pool, label) {
-    const L = O.qcm.filter(f).filter(q => pool === "all" || qst(q.id) === pool);
+    const L = O.qcm.filter(f).filter(q => !SIGO[q.id] && (!COURS || qDoc(q) === COURS)).filter(q => pool === "all" || qst(q.id) === pool);
     if (!L.length) return toast("Aucune question ici pour le moment.");
     Q = { ids: shuf(L.map(q => q.id)).slice(0, SET.len < 100 ? SET.len : 9999), pos: 0, ok: 0, ko: 0, xp: 0, won: [], label, back: location.hash || "#/ortho" };
     nextQ(); location.hash = "#/ortho/quiz"; render();
@@ -217,16 +259,24 @@
     return `<p>Note : <b>${Math.round(Q.ok / Math.max(1, Q.ids.length) * 20 * 10) / 10} / 20</b></p>${L.length ? `<h3>Corrections</h3>${L.map(([q, r]) => `<details class="fold sub"><summary>✗ ${esc(q.q)}</summary><p class="small">Ta réponse : ${r.sel.map(esc).join(" ; ") || "—"}</p><p><b>Réponse :</b> ${q.a.map(esc).join(" ; ")}</p>${q.expl ? `<p>${esc(q.expl)}</p>` : ""}${O.src[q.src] ? `<p class="small">📚 ${esc(O.src[q.src].t)}${O.src[q.src].doc ? ` · <a href="#/ortho/doc/${O.src[q.src].doc}${O.src[q.src].p ? "/" + O.src[q.src].p : ""}">voir le cours</a>` : ""}</p>` : ""}</details>`).join("")}` : "<p>Sans faute !</p>"}`;
   }
   const curQ = () => FULL.qcm.find(q => q.id === Q.ids[Q.pos]);
-  function nextQ() { const q = curQ(); if (!q) return; Q.opts = shuf([...q.a, ...q.d]); Q.sel = []; Q.done = false; }
+  function nextQ() { const q = curQ(); if (!q) return; Q.opts = shuf([...q.a, ...q.d]); Q.sel = []; Q.done = false; Q.dia = 0; }
+  const diaKey = (q, n) => `${q.pack}-p${String(n).padStart(3, "0")}`;
+  function diaHtml(q) {
+    if (!Q.dia) return "";
+    const I = window.DSMI || {};
+    if (!q.dia.every(n => I[diaKey(q, n)])) return `<p class="small">${DSL.err ? "Diapos indisponibles hors connexion." : "⏳ Chargement des diapos…"}</p>`;
+    return q.dia.map(n => `<figure class="dia"><img src="${I[diaKey(q, n)]}" alt="Diapo ${n}" style="width:100%;height:auto;border-radius:8px"><figcaption class="small">${esc(((O.src[q.src] || {}).lab) || "")} · diapo ${n}</figcaption></figure>`).join("");
+  }
   function quiz() {
     if (!Q) return `<div class="card">Aucune série en cours. <a href="#/ortho">Retour</a></div>`;
     if (Q.pos >= Q.ids.length) return `<section class="card bilan"><h2>Série terminée</h2><p class="big">${Q.ok} / ${Q.ok + Q.ko} bonnes réponses</p>${Q.xp ? `<p class="big">✨ +${Q.xp} XP</p><p class="small">XP, croquettes, animaux et enfants t'attendent dans ton appli d'anat : ouvre-la pour les récupérer.</p>` : ""}${Q.exam ? examReview() : ""}${Q.won.length ? `<p>${Q.won.map(esc).join("<br>")}</p>` : ""}<div class="actions"><a class="btn primary" href="${Q.back}">Retour</a></div></section>`;
-    const q = curQ(), multi = q.a.length > 1, s = O.src[q.src];
+    const q = curQ(), libre = String(q.id).startsWith("d26m-"), multi = libre || q.a.length > 1, s = O.src[q.src];
     const cls = (o, j) => !Q.done ? (Q.sel.includes(j) ? "sel" : "") : q.a.includes(o) ? "good" : Q.sel.includes(j) ? "bad" : "";
     return `<section class="card quiz"><div class="qtop"><span class="tag">${zlab(q.zone)}${q.patho && PA(q.patho) ? " · " + esc(PA(q.patho).court || PA(q.patho).titre) : ""}</span><span class="small">${Q.exam ? "⏱️ Examen blanc · " : ""}${Q.pos + 1} / ${Q.ids.length}</span></div>
-      <p class="qtext">${esc(q.q)}</p>${multi ? `<p class="multi-hint">Plusieurs réponses possibles</p>` : ""}
+      <p class="qtext">${esc(q.q)}</p>${multi ? `<p class="multi-hint">${libre ? "Une ou plusieurs bonnes réponses : coche tout ce qui est juste" : "Plusieurs réponses possibles"}</p>` : ""}
       <div class="opts">${Q.opts.map((o, j) => `<button class="opt ${multi ? "multi" : ""} ${cls(o, j)}" data-act="orAns" data-j="${j}" ${Q.done ? "disabled" : ""}><span class="k">${String.fromCharCode(65 + j)}</span><span>${esc(o)}</span></button>`).join("")}</div>
-      ${multi && !Q.done ? `<div class="actions sticky"><button class="primary grow" data-act="orValid" ${Q.sel.length ? "" : "disabled"}>Valider (${Q.sel.length})</button></div>` : ""}
+      <div class="actions">${Q.done && q.dia ? `<button class="sm" data-act="orDia">🖼️ ${Q.dia ? "Masquer" : "Voir"} ${q.dia.length > 1 ? "les diapos " : "la diapo "}${q.dia.join(", ")}</button>` : ""}${Q.done && q.patho && PA(q.patho) ? `<a class="btn sm" href="#/ortho/p/${q.patho}">👶 Fiche + enfant</a>` : ""}<button class="sm" data-act="orSig">${SIGO[q.id] ? "🚩 Signalé (toucher pour retirer)" : "🚩 Signaler une erreur"}</button></div>
+      ${Q.done && q.dia ? diaHtml(q) : ""}${multi && !Q.done ? `<div class="actions sticky"><button class="primary grow" data-act="orValid" ${Q.sel.length ? "" : "disabled"}>Valider (${Q.sel.length})</button></div>` : ""}
       ${Q.done ? `<div class="mfb ${Q.good ? "ok" : "ko"}"><b>${Q.good ? "Bonne réponse !" : "Pas tout à fait."}</b> Réponse : ${q.a.map(esc).join(" ; ")}${q.expl ? `<p>${esc(q.expl)}</p>` : ""}${s ? `<p class="small">📚 ${esc(s.t)}${s.doc ? ` · <a href="#/ortho/doc/${s.doc}${s.p ? "/" + s.p : ""}">voir le cours${s.p ? " p. " + s.p : ""}</a>` : ""}</p>` : ""}</div>
         <div class="actions sticky"><button class="primary grow" data-act="orNext">${Q.pos + 1 < Q.ids.length ? "Suivante" : "Terminer"}</button></div>` : ""}</section>`;
   }
@@ -291,6 +341,8 @@
     if (a === "az") return { title: "De A à Z", html: az() };
     if (a === "cherche") return { title: "Rechercher", html: cherche() };
     if (a === "p" && PA(b)) return { title: PA(b).court || "Pathologie", html: patho(PA(b)) };
+    if (a === "final") return { title: "Cours final Desmet", html: finalView(b) };
+    if (a === "signal") return { title: "QCM signalés", html: sigView() };
     if (a === "qcm") return { title: "QCM", html: qcmMenu() };
     if (a === "quiz") return { title: "QCM ortho", html: quiz() };
     if (a === "questions") return { title: "Questions d'examen", html: questions(b || "") };
@@ -309,6 +361,11 @@
     orJump: el => { const x = document.getElementById("az-" + el.dataset.l); if (x) x.scrollIntoView(); },
     orAns: el => { if (!Q || Q.done) return; const j = +el.dataset.j, q = curQ(); if (q.a.length > 1) { Q.sel = Q.sel.includes(j) ? Q.sel.filter(x => x !== j) : [...Q.sel, j]; render(); } else { Q.sel = [j]; answer(); } },
     orValid: () => { if (Q && !Q.done && Q.sel.length) answer(); },
+    orSig: () => { const q = curQ(); if (!q) return; if (SIGO[q.id]) delete SIGO[q.id]; else { const n = window.prompt("Qu'est-ce qui te semble faux ? (facultatif)", ""); if (n === null) return; SIGO[q.id] = { q: q.q, a: q.a, d: q.d, src: (O.src[q.src] || {}).t || "", note: n, t: Date.now() }; } save("kineortho-signal-v1", SIGO); render(); },
+    orCours: el => { COURS = el.dataset.v || ""; save("kineortho-cours-v1", COURS); render(); },
+    orSigDel: el => { delete SIGO[el.dataset.id]; save("kineortho-signal-v1", SIGO); render(); },
+    orSigCopy: el => { const t = document.getElementById("sigtxt"); t.select(); try { navigator.clipboard.writeText(t.value); } catch (e) { document.execCommand("copy"); } el.textContent = "✔ Liste copiée"; },
+    orDia: () => { const q = curQ(); if (!q || !q.dia) return; Q.dia = Q.dia ? 0 : 1; if (Q.dia) dsLoad(`desmet-img-${q.pack}.js`).then(render, () => { DSL.err = 1; render(); }); render(); },
     orNext: () => { if (!Q) return; Q.pos++; if (Q.pos < Q.ids.length) nextQ(); render(); window.scrollTo(0, 0); },
     orSt: el => { ORTP["s:" + el.dataset.k] = +el.dataset.v; sv(); render(); },
     kSel: el => { const id = el.dataset.t, st = KQ[id] ||= { sel: [], done: false }; if (st.done) return; const j = +el.dataset.j; st.sel = st.sel.includes(j) ? st.sel.filter(x => x !== j) : [...st.sel, j]; render(); },
