@@ -1,7 +1,7 @@
 "use strict";
 // Section « Kiné ortho » (cours de Mme Desmet 2024-25 + thérapie manuelle de M. Papalia) : cours, pathologies, techniques, QCM par zone, questions d'examen, annales, cas, recherche, cours d'origine.
 // Packs complémentaires facultatifs (chargés ici, ignorés s'ils sont absents) : ORTHO_EXTRA ci-dessous. Aucun changement d'app.js nécessaire.
-// Progression propre (ORTP, clé « revanat-ortho-v1 ») ; récompenses communes (goodAnswer / badAnswer / XP).
+// Progression propre (ORTP, clé « kineortho-ortp-v1 », séparée de l'appli d'anat depuis le 13/12).
 (function () {
   const O = window.ORTHO = window.ORTHO || { zones: [], src: {}, chapitres: [], pathos: [], qcm: [], questions: [], cas: [], remarques: [] };
   ["zones", "chapitres", "pathos", "qcm", "questions", "cas", "remarques", "techniques", "annales"].forEach(k => { O[k] = O[k] || []; }); O.src = O.src || {};
@@ -45,19 +45,20 @@
   const stPick = k => `<div class="chips mstp">${ST.map(([i, l], n) => `<button data-act="orSt" data-k="${k}" data-v="${n}" class="${stOf(k) === n ? "on" : ""}">${i} ${l}</button>`).join("")}</div>`;
   const bar = L => { const s = { ok: 0, ko: 0, todo: 0 }; L.forEach(q => s[qst(q.id)]++); const t = L.length || 1; return `<div class="mbar"><i class="ok" style="width:${s.ok / t * 100}%"></i><i class="ko" style="width:${s.ko / t * 100}%"></i></div><p class="small">${s.ok} réussis · ${s.ko} à revoir · ${s.todo} jamais faits (sur ${L.length})</p>`; };
 
-  // ---------- Un jeu pour la garderie de l'appli d'anat, pour chaque pathologie parfaitement sue (ortho-cadeaux.js) ----------
-  const CAD = Object.fromEntries((window.ORTHO_CADEAUX || []).map(c => [c.id, c]));
-  const cadOk = c => c.q.filter(id => qst(id) === "ok").length, cadDone = c => c.q.length ? cadOk(c) === c.q.length : stOf("p:" + c.id) === 3;
+  // ---------- Un jeu pour le PARC de la garderie ortho, pour chaque pathologie parfaitement sue (parc-jeux.js) ----------
+  const CAD = {}; Object.entries(window.ORTHO_JEUX || {}).forEach(([id, [it, n]]) => { CAD[id] = { id, it, n }; });
+  const cadQ = c => c._q || (c._q = FULL.qcm.filter(q => q.patho === c.id).map(q => q.id));
+  const cadOk = c => cadQ(c).filter(id => qst(id) === "ok").length, cadDone = c => cadQ(c).length ? cadOk(c) === cadQ(c).length : stOf("p:" + c.id) === 3;
   const cadBadge = id => { const c = CAD[id]; return c ? `<span class="small" title="${esc(c.n)}">${cadDone(c) ? "🏆" : "🎁"}</span>` : ""; };
-  const cadCard = id => { const c = CAD[id]; if (!c) return ""; const done = cadDone(c); return `<div class="mgift" style="margin:10px 0;padding:10px 12px;border-radius:14px;background:${done ? "#e9f8ee" : "#f6f0ff"}"><span class="small">${done ? `🏆 <b>Pathologie parfaitement sue !</b> Tu as gagné <b>${esc(c.n)}</b> pour ta garderie : il t'attend dans la réserve de <a href="${ANAT_URL}#/garderie">ton appli d'anat</a>.` : `🎁 Réussis toutes ses questions${c.q.length ? ` (${cadOk(c)}/${c.q.length})` : " (ou classe la fiche « maîtrisée »)"} et tu gagnes <b>${esc(c.n)}</b> pour la garderie de <a href="${ANAT_URL}#/garderie">ton appli d'anat</a>.`}</span></div>`; };
-  const cadToast = (id, was) => { const c = CAD[id]; if (c && !was && cadDone(c)) setTimeout(() => toast(`🏆 <b>Pathologie parfaitement sue : ${esc(c.t)} !</b><br>🎁 ${esc(c.n)} t'attend dans ta garderie : ouvre <a href="${ANAT_URL}#/garderie">ton appli d'anat</a>.`, "ok"), 300); };
+  const cadCard = id => { const c = CAD[id]; if (!c) return ""; const done = cadDone(c), q = cadQ(c); return `<div class="mgift" style="margin:10px 0;padding:10px 12px;border-radius:14px;background:${done ? "#e9f8ee" : "#f6f0ff"}"><span class="small">${done ? `🏆 <b>Pathologie parfaitement sue !</b> Tu as gagné <b>${esc(c.n)}</b> : il est installé dans <a href="#/ortho/parc">le parc de ta garderie ortho</a>.` : `🎁 Réussis toutes ses questions${q.length ? ` (${cadOk(c)}/${q.length} justes à ta dernière réponse)` : " (ou classe la fiche « maîtrisée »)"} et tu gagnes <b>${esc(c.n)}</b> pour <a href="#/ortho/parc">le parc de ta garderie ortho</a>.`}</span></div>`; };
+  const cadToast = (id, was) => { const c = CAD[id]; if (c && !was && cadDone(c)) setTimeout(() => toast(`🏆 <b>Pathologie parfaitement sue : ${esc((PA(id) || {}).titre || "")} !</b><br>🎁 ${esc(c.n)} est installé dans <a href="#/ortho/parc">le parc de ta garderie ortho</a>.`, "ok"), 300); };
   const cadN = () => Object.values(CAD).filter(cadDone).length;
 
   // ---------- Accueil ----------
   function home() {
     const st = n => O.pathos.filter(p => stOf("p:" + p.id) === n).length;
     return `<section class="card mhero"><h2>🦴 Kiné ortho${PROF ? " · " + PROF_LAB[PROF] : ""}</h2>${profChips()}<p class="small">${PROF === "Papalia" ? "Thérapie manuelle de M. Papalia : bases, hanche, sacro-iliaque (cours, techniques, tests, annales)" : PROF === "Desmet" ? "Cours de Mme Desmet (2024-25) : généralités, cervicalgies, lombalgies, radiculalgies" : "Cours de Mme Desmet (2024-25) : cervicalgies, lombalgies, radiculalgies ; thérapie manuelle de M. Papalia : hanche, sacro-iliaque"}. Tout vient de tes documents ; les incohérences sont dans « Remarques ».${extraReady ? "" : " <i>(chargement des compléments…)</i>"}</p>
-      ${bar(O.qcm)}<p class="small">Fiches : ${ST.map(([i, l], n) => `${i} ${st(n)} ${l.toLowerCase()}`).join(" · ")}</p>${Object.keys(CAD).length ? `<p class="small">🎁 Jeux gagnés pour ta garderie d'anat : <b>${cadN()} / ${Object.keys(CAD).length}</b> (un par pathologie parfaitement sue)</p>` : ""}</section>
+      ${bar(O.qcm)}<p class="small">Fiches : ${ST.map(([i, l], n) => `${i} ${st(n)} ${l.toLowerCase()}`).join(" · ")}</p>${Object.keys(CAD).length ? `<p class="small">🎁 Jeux gagnés pour le parc de ta garderie ortho : <b>${cadN()} / ${Object.keys(CAD).length}</b> (un par pathologie parfaitement sue)</p>` : ""}</section>
       ${window.SHARED ? SHARED.card() : ""}
       <div class="mgrid4">
         <a class="card mtile" href="#/bilan"><span>🩺</span><b>Bilan pas à pas</b><span class="small">Hanche et sacro-iliaque, test par test, avec interprétation du cours</span></a>
@@ -88,7 +89,7 @@
   }
   // ---------- Pathologies ----------
   function pathos(mode) {
-    const az = mode === "az", head = `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🩻 Pathologies</h2><p class="small">Classe chaque fiche : ○ non ouverte · 👀 lue · 📗 apprise · 🏆 maîtrisée.</p><p class="small">🎁 Chaque pathologie parfaitement sue (toutes ses questions réussies) te fait gagner un jeu pour la garderie de ton appli d'anat.</p><div class="chips"><a class="btn sm ${!az ? "on" : ""}" href="#/ortho/pathos">Par zone</a><a class="btn sm ${az ? "on" : ""}" href="#/ortho/pathos/az">A → Z</a>${ST.map(([i, l], n) => `<a class="btn sm ${mode === "s" + n ? "on" : ""}" href="#/ortho/pathos/s${n}">${i} ${l}</a>`).join("")}</div></section>`;
+    const az = mode === "az", head = `${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🩻 Pathologies</h2><p class="small">Classe chaque fiche : ○ non ouverte · 👀 lue · 📗 apprise · 🏆 maîtrisée.</p><p class="small">🎁 Chaque pathologie parfaitement sue (toutes ses questions réussies) te fait gagner un jeu pour le parc de ta garderie ortho.</p><div class="chips"><a class="btn sm ${!az ? "on" : ""}" href="#/ortho/pathos">Par zone</a><a class="btn sm ${az ? "on" : ""}" href="#/ortho/pathos/az">A → Z</a>${ST.map(([i, l], n) => `<a class="btn sm ${mode === "s" + n ? "on" : ""}" href="#/ortho/pathos/s${n}">${i} ${l}</a>`).join("")}</div></section>`;
     if (az || /^s\d$/.test(mode || "")) { const L = O.pathos.filter(p => az || stOf("p:" + p.id) === +mode.slice(1)).sort((a, b) => a.titre.localeCompare(b.titre, "fr"));
       return head + `<section class="card">${L.map(p => `<a class="mrow" href="#/ortho/p/${p.id}">${esc(p.titre)} ${cadBadge(p.id)} <span class="small">${zlab(p.zone)}</span> ${stBadge("p:" + p.id)}<span class="go">›</span></a>`).join("") || "<p>Aucune fiche ici.</p>"}</section>`; }
     return head + `${ZONES.map(z => { const L = O.pathos.filter(p => p.zone === z.id); return L.length ? `<section class="card"><h3>${z.ico} ${esc(z.nom)} <span class="small">· ${esc(z.prof)}</span></h3>${L.map(p => `<a class="mrow" href="#/ortho/p/${p.id}">${esc(p.titre)} ${cadBadge(p.id)} ${stBadge("p:" + p.id)}<span class="go">›</span></a>`).join("")}</section>` : ""; }).join("")}`;
@@ -262,11 +263,34 @@
     const P = FULL.pathos.filter(p => !z || p.zone === z).map(p => [p, kidOfP(p)]).sort((a, b) => b[1].stage - a[1].stage || b[1].pct - a[1].pct || a[0].titre.localeCompare(b[0].titre, "fr"));
     const n = s => P.filter(([, k]) => k.stage === s).length, won = P.filter(([, k]) => k.stage >= 0).length;
     const how = "Chaque pathologie de l'appli a son enfant. Il éclot dès que tu ouvres sa fiche ou que tu réussis une de ses questions (6 mois), puis il grandit : 9 mois (25 % de ses QCM réussis), 2 ans (50 %), 4 ans (toutes ses questions réussies au moins une fois), 6 ans (chacune réussie 2 fois), 9 ans (3 fois), diplômé·e (chacune réussie 4 fois, et juste la dernière fois). Les révisions espacées (révision du jour) le font grandir.";
-    artOk(); return `${KCSS}${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🧸 Garderie ortho</h2><p class="big">${won} / ${P.length} enfants</p><p class="small">${[6, 5, 4, 3, 2, 1, 0].map(i => `${KLAB[i]} : <b>${n(i)}</b>`).join(" · ")} · œufs : <b>${n(-1)}</b></p><p class="small">${how}</p>
+    artOk(); return `${KCSS}${back("#/ortho", "Kiné ortho")}<section class="card"><h2>🧸 Garderie ortho</h2><p class="big">${won} / ${P.length} enfants</p><p><a class="btn primary" href="#/ortho/parc">🎠 Voir le parc</a></p><p class="small">${[6, 5, 4, 3, 2, 1, 0].map(i => `${KLAB[i]} : <b>${n(i)}</b>`).join(" · ")} · œufs : <b>${n(-1)}</b></p><p class="small">${how}</p>
       <div class="chips"><a class="chip ${!z ? "on primary" : ""}" href="#/ortho/garderie">Toutes</a>${FULL.zones.map(x => `<a class="chip ${z === x.id ? "on primary" : ""}" href="#/ortho/garderie/${x.id}">${x.ico} ${esc(x.nom)}</a>`).join("")}</div></section>
       <section class="card"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px">${P.map(([p, k]) => `<a href="#/ortho/p/${p.id}" style="display:block;text-align:center;padding:8px 4px;border-radius:14px;text-decoration:none;color:inherit;background:rgba(127,127,127,.08);${k.stage < 0 ? "opacity:.55" : ""}"><div style="height:96px;display:flex;align-items:flex-end;justify-content:center">${kidSvg(p, k)}</div><b class="small">${k.stage < 0 ? "?" : esc(k.name)}</b><div class="small" style="font-size:11px;line-height:1.2">${esc(p.court && p.court.length < 40 ? p.court : p.titre.replace(/\s*\(.*$/, ""))}</div><div class="small" style="font-size:10px">${k.stage < 0 ? "œuf" : KLAB[k.stage]}${k.nq ? ` · ${k.ok}/${k.nq}` : ""}</div></a>`).join("")}</div></section>`;
   }
   const kidLine = p => { const k = kidOfP(p); return `${KCSS}${kidSvg(p, k, true)}<p class="small" style="margin:8px 0">${k.ico} ${k.stage < 0 ? "Un œuf t'attend dans ta <a href=\"#/ortho/garderie\">garderie ortho</a> : " + k.nxt + " pour le faire éclore." : `<b>${esc(k.name)}</b> (${KLAB[k.stage]}) est l'enfant de cette pathologie dans ta <a href="#/ortho/garderie">garderie ortho</a>.${k.nxt ? ` Pour qu'il grandisse : ${k.nxt}.` : " 🎉"}`}</p>`; };
+
+  // ---------- Le parc de la garderie ortho : les enfants nés s'y promènent, les jeux gagnés y sont installés ----------
+  const parcOk = () => { if (window.PARC && window.PARC.rewardOrder) return true; if (!DSL.parcTry) { DSL.parcTry = 1; dsLoad("parc-art.js").then(render, () => {}); } return false; };
+  const PCSS = `<style>.parc{position:relative;height:68vh;min-height:380px;border-radius:18px;overflow:hidden;margin:4px 0 10px}.parc .pit,.parc .pkd{position:absolute;transform:translate(-50%,-100%)}.parc .pit svg{width:100%;height:auto;display:block}.parc .pkd svg{height:100%;width:auto;display:block}.parc .pkd{display:block;animation:pwalk var(--d) ease-in-out infinite alternate}.parc .pkd>span{display:block;height:100%;animation:pbob .5s ease-in-out infinite alternate}.parc .pkd.hop>span{animation:phop .7s ease-in-out infinite alternate}@keyframes pwalk{from{margin-left:0}to{margin-left:var(--dx)}}@keyframes pbob{from{transform:translateY(0)}to{transform:translateY(-3px)}}@keyframes phop{from{transform:translateY(0)}to{transform:translateY(-14%)}}.parc .pnm{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);font-size:10px;font-weight:800;white-space:nowrap;background:#ffffffcc;border-radius:8px;padding:0 4px;color:#3a3550}</style>`;
+  let PE = null, STG = {};
+  const parcEng = () => { if (PE) return PE; if (!(artOk() & parcOk())) return null; if (!window.ORTHO_PARK_INIT) { if (!DSL.motTry) { DSL.motTry = 1; dsLoad("parc-moteur.js").then(render, () => {}); } return null; }
+    const BY = {}, P2A = {}; FULL.pathos.forEach(p => { const a = kidArt(p); if (a) { BY[a.id] = a; P2A[p.id] = a.id; } });
+    const stg = () => { STG = {}; FULL.pathos.forEach(p => { const k = kidOfP(p); if (P2A[p.id]) STG[P2A[p.id]] = k.stage; }); };
+    stg();
+    PE = window.ORTHO_PARK_INIT({ load, save, esc, toast, render, plural, ANIMAL_BY_ID: BY,
+      stgOf: id => Math.max(0, Math.min(5, STG[id] ?? 0)), stageName: (id, st) => KLAB[STG[id]] || KLAB[st] || "",
+      petSvg: (a, cls) => window.ANIMALS_ART.renderSvg(a, cls || "x", { stg: Math.max(0, Math.min(5, STG[a.id] ?? 0)) }),
+      kids: () => { stg(); return Object.keys(STG).filter(id => STG[id] >= 0); },
+      xp: () => (window.SHARED ? SHARED.get("ortho").bonnes : 0) * 10,
+      wonGames: () => FULL.pathos.filter(p => CAD[p.id] && cadDone(CAD[p.id])).map(p => [p.id, CAD[p.id].it]) });
+    Object.assign(ACT, PE.ACT); return PE; };
+  function parcView() {
+    const E = parcEng(), head = `${back("#/ortho/garderie", "Garderie ortho")}<section class="card"><h2>🎠 Le parc de la garderie</h2><p class="small">Tes enfants nés s'y promènent et jouent avec ce que tu installes. Chaque pathologie parfaitement sue (toutes ses questions justes à ta dernière réponse) t'offre son jeu, qui arrive dans ta réserve. Tu peux aussi acheter des aménagements avec tes XP : 10 XP par bonne réponse dans l'appli ortho. Touche 🔨 pour aménager.</p></section>`;
+    if (!E) return head + `<section class="card">⏳ Chargement du parc…</section>`;
+    E.refresh(); const g = E.gifts(); if (g.length) setTimeout(() => toast(`🎁 ${g.map(it => esc((window.PARC.byId[it] || {}).n || it)).join(", ")} : dans ta réserve, à poser dans le parc (🔨).`, "ok"), 400);
+    setTimeout(() => { if (document.getElementById("park")) E.parkStart(); }, 0);
+    return `<style>${E.CSS}</style>${head}<section class="card">${E.parkView()}</section>${E.parkShop()}`;
+  }
   // ---------- QCM ----------
   let Q = null;
   function qcmMenu() {
@@ -306,7 +330,7 @@
   }
   function quiz() {
     if (!Q) return `<div class="card">Aucune série en cours. <a href="#/ortho">Retour</a></div>`;
-    if (Q.pos >= Q.ids.length) return `<section class="card bilan"><h2>Série terminée</h2><p class="big">${Q.ok} / ${Q.ok + Q.ko} bonnes réponses</p>${Q.xp ? `<p class="big">✨ +${Q.xp} XP</p><p class="small">XP, croquettes, animaux et enfants t'attendent dans ton appli d'anat : ouvre-la pour les récupérer.</p>` : ""}${Q.exam ? examReview() : ""}${Q.won.length ? `<p>${Q.won.map(esc).join("<br>")}</p>` : ""}<div class="actions"><a class="btn primary" href="${Q.back}">Retour</a></div></section>`;
+    if (Q.pos >= Q.ids.length) return `<section class="card bilan"><h2>Série terminée</h2><p class="big">${Q.ok} / ${Q.ok + Q.ko} bonnes réponses</p>${Q.xp ? `<p class="big">✨ +${Q.xp} XP</p><p class="small">Tes bonnes réponses font grandir les enfants de ta <a href="#/ortho/garderie">garderie ortho</a>.</p>` : ""}${Q.exam ? examReview() : ""}${Q.won.length ? `<p>${Q.won.map(esc).join("<br>")}</p>` : ""}<div class="actions"><a class="btn primary" href="${Q.back}">Retour</a></div></section>`;
     const q = curQ(), libre = String(q.id).startsWith("d26m-"), multi = libre || q.a.length > 1, s = O.src[q.src];
     const cls = (o, j) => !Q.done ? (Q.sel.includes(j) ? "sel" : "") : q.a.includes(o) ? "good" : Q.sel.includes(j) ? "bad" : "";
     return `<section class="card quiz"><div class="qtop"><span class="tag">${zlab(q.zone)}${q.patho && PA(q.patho) ? " · " + esc(PA(q.patho).court || PA(q.patho).titre) : ""}</span><span class="small">${Q.exam ? "⏱️ Examen blanc · " : ""}${Q.pos + 1} / ${Q.ids.length}</span></div>
@@ -378,6 +402,7 @@
     if (a === "az") return { title: "De A à Z", html: az() };
     if (a === "cherche") return { title: "Rechercher", html: cherche() };
     if (a === "p" && PA(b)) return { title: PA(b).court || "Pathologie", html: patho(PA(b)) };
+    if (a === "parc") return { title: "Parc de la garderie", html: parcView() };
     if (a === "garderie") return { title: "Garderie ortho", html: garderie(b || "") };
     if (a === "final") return { title: "Cours final Desmet", html: finalView(b) };
     if (a === "signal") return { title: "QCM signalés", html: sigView() };
@@ -397,7 +422,7 @@
     orRev: () => startRev(),
     orExam: () => startExam(),
     orJump: el => { const x = document.getElementById("az-" + el.dataset.l); if (x) x.scrollIntoView(); },
-    orAns: el => { if (!Q || Q.done) return; const j = +el.dataset.j, q = curQ(); if (q.a.length > 1) { Q.sel = Q.sel.includes(j) ? Q.sel.filter(x => x !== j) : [...Q.sel, j]; render(); } else { Q.sel = [j]; answer(); } },
+    orAns: el => { if (!Q || Q.done) return; const j = +el.dataset.j, q = curQ(); if (q.a.length > 1 || String(q.id).startsWith("d26m-")) { Q.sel = Q.sel.includes(j) ? Q.sel.filter(x => x !== j) : [...Q.sel, j]; render(); } else { Q.sel = [j]; answer(); } },
     orValid: () => { if (Q && !Q.done && Q.sel.length) answer(); },
     orSig: () => { const q = curQ(); if (!q) return; if (SIGO[q.id]) delete SIGO[q.id]; else { const n = window.prompt("Qu'est-ce qui te semble faux ? (facultatif)", ""); if (n === null) return; SIGO[q.id] = { q: q.q, a: q.a, d: q.d, src: (O.src[q.src] || {}).t || "", note: n, t: Date.now() }; } save("kineortho-signal-v1", SIGO); render(); },
     orCours: el => { COURS = el.dataset.v || ""; save("kineortho-cours-v1", COURS); render(); },

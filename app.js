@@ -13,7 +13,8 @@ function toast(html, kind = "") { document.querySelectorAll(".toast").forEach(x 
 
 // ======================== Stockage ========================
 // Même site que l'appli d'anat (jadejade19.github.io) : la progression ortho déjà faite dans l'appli d'anat est reprise ici (même clé).
-const K_ORTHO = "revanat-ortho-v1"; let ORTP = load(K_ORTHO, {});
+// 13/12 : progression ortho séparée de l'appli d'anat (elle ne reçoit plus rien d'ici) ; reprise une fois de l'ancienne clé.
+const K_ORTHO = "kineortho-ortp-v1"; let ORTP = load(K_ORTHO, null) || load("revanat-ortho-v1", {}) || {};
 const K_SET = "kineortho-reglages-v1"; let SET = { len: 20, ...load(K_SET, {}) };
 window.addEventListener("storage", e => { if (e.key === K_ORTHO) ORTP = load(K_ORTHO, {}); });
 
@@ -53,8 +54,9 @@ const ocFix = html => String(html).replace(/(<img\b[^>]*?)\ssrc="(oc-[^"]+)"/g, 
 // ======================== Lien avec l'appli d'anat ========================
 // Clé partagée « kine_shared_progress » : { ortho: { bonnes, total, parJour: { "AAAA-MM-JJ": { bonnes, total } }, maj }, msp: {…} }.
 // L'appli d'anat la lit et transforme les nouvelles bonnes réponses en XP, croquettes, animaux et enfants (sans compter deux fois).
+{ const o = load("kineortho-progress-v1", null), a = (load("kine_shared_progress", {}) || {}).ortho; if (!o && a) save("kineortho-progress-v1", { ortho: a }); }
 const SHARED = window.SHARED = {
-  K: "kine_shared_progress",
+  K: "kineortho-progress-v1", // 13/12 : clé propre à l'appli ortho (l'appli d'anat lisait « kine_shared_progress »)
   record(app, good) {
     const S = load(this.K, {}) || {}, a = S[app] = { bonnes: 0, total: 0, parJour: {}, ...(S[app] || {}) }, d = todayKey();
     const j = a.parJour[d] = typeof a.parJour[d] === "object" && a.parJour[d] ? a.parJour[d] : { bonnes: 0, total: 0 }; a.total++; j.total++; if (good) { a.bonnes++; j.bonnes++; } a.maj = Date.now();
@@ -67,7 +69,7 @@ const SHARED = window.SHARED = {
   card() {
     const s = this.get("ortho"), today = this.day("ortho"), p = this.pending("ortho"), st = this.streak("ortho");
     return `<section class="card linkcard"><div class="lrow"><span>🦴 <b>${today}</b> bonne${today > 1 ? "s" : ""} réponse${today > 1 ? "s" : ""} aujourd'hui</span><span>🔥 ${plural(st, "jour")} d'affilée</span><span>✅ ${s.bonnes} au total</span></div>
-      <p class="small">${p ? `🎁 <b>${plural(p, "bonne réponse")}</b> à transformer en XP, croquettes, animaux et enfants : <a href="${ANAT_URL}">ouvre ton appli d'anat</a>.` : `Chaque bonne réponse ici te fait gagner XP, croquettes, animaux et enfants dans <a href="${ANAT_URL}">ton appli d'anat</a>.`}</p></section>`;
+      <p class="small">Chaque bonne réponse fait grandir les enfants de ta <a href="#/ortho/garderie">garderie ortho</a>, et chaque pathologie parfaitement sue installe un jeu dans <a href="#/ortho/parc">son parc</a>.</p></section>`;
   }
 };
 const ANAT_URL = "../ANATPARFAITJADE/";
