@@ -1,4 +1,4 @@
-const CACHE = "kineortho-v15";
+const CACHE = "kineortho-v17";
 const CORE = ["./", "./index.html", "./style.css", "./ortho.css", "./app.js", "./ortho.js", "./cabinet-kine.js", "./bilan.js", "./ortho-data.js", "./ortho-qcm-plus.js", "./ortho-qcm-desmet.js", "./ortho-pathos-plus.js", "./ortho-cadeaux.js", "./img-index.js", "./manifest.json", "./nunito.woff2", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(CORE.map(f => c.add(new Request(f, { cache: "reload" })))))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
@@ -18,5 +18,5 @@ self.addEventListener("fetch", e => {
   // images regroupées et documents Word : cache d'abord
   if (/\/(img-[0-9a-f]+\.bin|oc-[0-9a-f]+-doc\.js)$/.test(url.pathname)) { e.respondWith(hit().then(h => h || fetch(e.request).then(r => put(e.request, r)))); return; }
   // le reste : réseau d'abord (mises à jour), cache si hors ligne
-  e.respondWith(fetch(e.request).then(r => put(e.request, r)).catch(() => hit().then(h => h || (e.request.mode === "navigate" ? caches.match("./index.html") : Response.error()))));
+  e.respondWith(fetch(e.request, { cache: "no-cache" }).then(r => put(e.request, r)).catch(() => hit().then(h => h || (e.request.mode === "navigate" ? caches.match("./index.html") : Response.error()))));
 });
