@@ -139,3 +139,6 @@ window.addEventListener("hashchange", render);
 window.addEventListener("load", () => { render(); });
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch {}
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// Journal commun (planning) : temps passé sur les cours, chapitres, pathologies, techniques et documents.
+if (window.KJ) KJ.track("ortho", h => { const m = /^#\/ortho\/(ch|final|p|t|doc|cas|questions|annales)\/([^/?]+)/.exec(h); return m ? { g: m[1] + "/" + decodeURIComponent(m[2]) } : null; });

@@ -345,7 +345,7 @@
     const q = curQ(), sel = Q.sel.map(j => Q.opts[j]), good = Q.good = q.a.length === sel.length && q.a.every(x => sel.includes(x)); Q.done = true; if (Q.exam) Q.rep[q.id] = { good, sel };
     const was = q.patho && CAD[q.patho] ? cadDone(CAD[q.patho]) : true, k = "q:" + q.id, r = ORTP[k] || { n: 0, ok: 0 }; r.n++; r.ok += good ? 1 : 0; r.r = good ? 1 : 0; r.t = Date.now(); ORTP[k] = r; sv();
     if (good) { Q.ok++; Q.xp += 10; } else Q.ko++;
-    if (window.SHARED) SHARED.record("ortho", good); if (q.patho) cadToast(q.patho, was);
+    if (window.SHARED) SHARED.record("ortho", good); if (window.KJ) KJ.qcm("ortho", Q.label || "ortho", Q.label || "QCM d'ortho", good); /* journal commun (planning) */ if (q.patho) cadToast(q.patho, was);
     if (Q.exam) { Q.pos++; if (Q.pos < Q.ids.length) nextQ(); render(); window.scrollTo(0, 0); return; }
     render();
   }
