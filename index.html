@@ -17,6 +17,26 @@
 <link rel="stylesheet" href="style.css">
 <script>if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add("embed"); // ouverte dans l'appli d'anat (page d'un enfant des pathologies)</script>
 <link rel="stylesheet" href="ortho.css">
+<script>
+// Écran de code (le même que l'appli Pathologies : l'ouvrir dans l'une l'ouvre dans l'autre), demandé une seule fois par appareil (retenu dans le navigateur). Simple barrière : les fichiers ne sont pas chiffrés.
+(() => {
+  const EMPREINTE = "20426d6f", ANCIENNE = "0c98edf7", K = "appli-patho-acces", R = document.documentElement;
+  // ANCIENNE : un appareil déjà ouvert avec l'ancien code le reste.
+  const fnv = s => { let h = 0x811c9dc5; for (const b of new TextEncoder().encode(s)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
+  const retenir = () => { try { localStorage.setItem(K, EMPREINTE); } catch (e) {} document.cookie = `${K}=${EMPREINTE};max-age=34560000;path=${location.pathname.replace(/[^/]*$/, "")};samesite=lax`; };
+  let lu = null; try { lu = localStorage.getItem(K); } catch (e) {}
+  if ([EMPREINTE, ANCIENNE].some(x => lu === x || document.cookie.includes(K + "=" + x))) return retenir();
+  const st = document.createElement("style"); st.textContent = `html.verrou{overflow:hidden}html.verrou body>*:not(#acces){display:none!important}#acces{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg,#fdf6ee);color:var(--ink,#2b2140)}#acces form{width:100%;max-width:340px;background:var(--card,#fff);border:1px solid var(--line,#e6dcd2);border-radius:22px;padding:24px;text-align:center;box-sizing:border-box}#acces input{width:100%;box-sizing:border-box;font-size:1.15rem;text-align:center;padding:12px;border-radius:14px;border:1px solid var(--line,#ccc);background:transparent;color:inherit}#acces button{width:100%;margin-top:12px;padding:12px;border:0;border-radius:14px;background:#0f766e;color:#fff;font:inherit;font-weight:800}`;
+  document.head.appendChild(st); R.classList.add("verrou");
+  addEventListener("DOMContentLoaded", () => {
+    const o = document.createElement("div"); o.id = "acces"; o.innerHTML = `<form><h2>🔒 Kiné ortho</h2><p><label for="acces-c">Entre le code pour ouvrir l'appli.</label></p><input id="acces-c" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"><button>Ouvrir</button><p role="alert"></p></form>`;
+    ["keydown", "keyup", "keypress"].forEach(t => o.addEventListener(t, e => e.stopPropagation()));
+    const c = o.querySelector("input");
+    o.querySelector("form").onsubmit = e => { e.preventDefault(); if (fnv(c.value.trim().toLowerCase()) === EMPREINTE) { retenir(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (x) {} R.classList.remove("verrou"); o.remove(); dispatchEvent(new Event("hashchange")); } else { o.querySelector("[role=alert]").textContent = "Code incorrect."; c.value = ""; c.focus(); } };
+    document.body.appendChild(o); c.focus();
+  });
+})();
+</script>
 </head>
 <body>
 <header><h1 id="title">Kiné ortho</h1></header>
